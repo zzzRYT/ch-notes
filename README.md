@@ -142,7 +142,7 @@ git switch -c feat/작업명
 - repo `update` = **read-then-merge**: `null`은 필드 비움, `undefined`는 기존값 유지.
 - ⚠️ **스키마가 두 곳에 중복**: `entities/note/api/sqlite-note-repo.ts`의 `NOTE_SCHEMA_SQL` + 같은 폴더 `schema.sql` — 동시 수정 필수.
 - 마이그레이션은 **버전 추적 없는 멱등** — `migrate.ts`가 `PRAGMA table_info`로 누락 컬럼만 ALTER.
-- FTS 검색은 **title + cited_refs만** 대상 (본문 검색 미지원).
+- FTS 검색은 **title + 쓴 본문 + cited_refs** 대상, 단어 앞부분 일치 (성경 인용의 절 본문은 제외).
 - `isDark = variation === "dark"` (`themePreference` 아님).
 - **900px**가 phone/tablet 분기 (`PhoneNotesList` vs `TabletWorkspace`).
 

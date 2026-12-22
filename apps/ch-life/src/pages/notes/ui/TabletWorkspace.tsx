@@ -59,6 +59,20 @@ export function TabletWorkspace() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const deletingRef = useRef(false);
   const noteRevision = useNoteDeleteStore((state) => state.noteRevision);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+
+  // 검색은 최근 200건 밖의 노트도 연다. 열어 둔 노트가 목록에서 빠지면 선택이
+  // 풀려 대기 중인 자동저장이 취소되므로 함께 싣는다.
+  const loadNotes = useCallback(
+    async (keepId: string | null) => {
+      const list = await repo.listRecent({ limit: 200 });
+      if (!keepId || list.some((note) => note.id === keepId)) return list;
+      const kept = await repo.findById(keepId);
+      return kept ? [...list, kept] : list;
+    },
+    [repo],
+  );
 
   // 저장이 끝나면 사이드바 캐시도 같은 값으로 맞춘다 — 다시 읽지 않는다.
   const handleSaved = useCallback((id: string, patch: NoteDraftPatch) => {
@@ -94,7 +108,7 @@ export function TabletWorkspace() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const list = await repo.listRecent({ limit: 200 });
+      const list = await loadNotes(selectedIdRef.current);
       if (cancelled) return;
       setNotes(list);
       const restoredId = useNoteDeleteStore.getState().lastRestoredNoteId;
@@ -109,7 +123,18 @@ export function TabletWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [repo, noteRevision]);
+  }, [loadNotes, noteRevision]);
+
+  const handleSelect = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+      if (notes.some((note) => note.id === id)) return;
+      loadNotes(id)
+        .then(setNotes)
+        .catch((e) => console.warn("workspace load failed", e));
+    },
+    [notes, loadNotes],
+  );
 
   const handleDelete = useCallback(
     async (id: string) => {
@@ -154,13 +179,13 @@ export function TabletWorkspace() {
   const handleImport = useCallback(async () => {
     const { summary, message } = await runImport();
     if (summary && summary.imported > 0) {
-      setNotes(await repo.listRecent({ limit: 200 }));
+      setNotes(await loadNotes(selectedIdRef.current));
     }
     const acted = summary
       ? summary.imported > 0 || summary.skipped > 0
       : Boolean(message);
     if (acted) Alert.alert("가져오기", message);
-  }, [repo, runImport]);
+  }, [loadNotes, runImport]);
 
   const handleExport = useCallback(async () => {
     if (!selectedId) return;
@@ -199,7 +224,7 @@ export function TabletWorkspace() {
           <NoteListSidebar
             notes={notes}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={handleSelect}
             onDelete={(id) => void handleDelete(id)}
             onCreate={createNote}
             onImport={handleImport}

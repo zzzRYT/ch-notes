@@ -28,8 +28,9 @@ ch-life의 노트 DB는 스키마가 **두 곳에 중복**되고, 마이그레�
    - `update`는 **read-then-merge**: `null`은 컬럼을 비우고, `undefined`는 기존값을 유지한다.
      새 필드도 이 규칙을 따르게 한다.
 5. **`src/entities/note/model/types.ts`** — `Note`(및 관련 타입) 모양을 갱신한다.
-6. **검색 대상이면 FTS** — FTS는 현재 `title` + `cited_refs`만 색인하고 `body_text`는 빈
-   문자열로 들어간다(알려진 제약). 새 필드를 검색 가능하게 하려면 FTS 트리거/삽입 경로도 함께 수정.
+6. **검색 대상이면 FTS** — FTS는 `title` + `body_text`(쓴 본문의 평문) + `cited_refs`를 색인한다.
+   `body_text`는 저장소가 채우고 `''`는 "아직 색인 안 됨"이라는 뜻이다(`ADR-0030`). 새 필드를 검색
+   가능하게 하려면 두 스키마 파일의 트리거와 기존 노트 재색인을 함께 설계한다. 트리거 이름은 바꾸지 않는다.
 7. **테스트** — `src/entities/note/api/__tests__`에 추가·갱신. 테스트는 **better-sqlite3**(노드)로 돌고
    프로덕션은 **expo-sqlite**다. 마이그레이션 멱등성(같은 DB에 두 번 실행)과
    read-then-merge 동작을 반드시 커버한다.

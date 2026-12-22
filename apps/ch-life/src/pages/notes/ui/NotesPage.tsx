@@ -17,6 +17,7 @@ import {
   useNoteRepo,
   type Note,
   type NoteGroup,
+  type NoteSearchHit,
 } from "@/entities/note";
 import { createBlankNote } from "@/features/note/create";
 import { deleteNoteWithUndo, useNoteDeleteStore } from "@/features/note/delete";
@@ -27,14 +28,17 @@ import { AppHeader, HeaderBrand, HeaderIconButton } from "@/shared/ui";
 import { NoteCard } from "./NoteCard";
 import { TabletWorkspace } from "./TabletWorkspace";
 
+// 검색 중이 아니면 `excerpt`가 없다.
+type ListItem = Note & Partial<Pick<NoteSearchHit, "excerpt">>;
+
 type Section = {
   key: string;
   date: string;
   dow: string;
-  data: Note[];
+  data: ListItem[];
 };
 
-function toSections(groups: readonly NoteGroup[]): Section[] {
+function toSections(groups: readonly NoteGroup<ListItem>[]): Section[] {
   return groups.map((g) => ({
     key: g.key,
     date: g.date,
@@ -58,7 +62,7 @@ function PhoneNotesList() {
   const noteRevision = useNoteDeleteStore((state) => state.noteRevision);
   const [notes, setNotes] = useState<Note[]>([]);
   const [query, setQuery] = useState("");
-  const { results, setResults } = useNoteSearch(repo, query, noteRevision);
+  const { results, setResults } = useNoteSearch(repo, query, notes);
   const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -106,7 +110,7 @@ function PhoneNotesList() {
     router.push(`/note/${id}`);
   }, [repo, router]);
 
-  const data = results ?? notes;
+  const data: ListItem[] = results ?? notes;
   const isSearching = results !== null;
 
   const sections = useMemo<Section[]>(
@@ -168,7 +172,7 @@ function PhoneNotesList() {
                 className="py-2 text-label min-h-10 text-ink"
                 value={query}
                 onChangeText={setQuery}
-                placeholder="검색 — 제목, 인용"
+                placeholder="검색 — 제목, 본문, 인용"
                 placeholderTextColorClassName="text-ink-3"
                 accessibilityLabel="노트 검색"
                 autoCorrect={false}
@@ -194,6 +198,7 @@ function PhoneNotesList() {
         renderItem={({ item, index }) => (
           <NoteCard
             note={item}
+            excerpt={item.excerpt}
             isFirst={index === 0}
             onPress={() => router.push(`/note/${item.id}`)}
             swipeOpen={openSwipeId === item.id}

@@ -26,8 +26,10 @@ confidence: 코드추론
 | `listRecent({limit})` | `created_at DESC` ([`RULE-NOTE-004`](../rules/note-persistence.md)) |
 | `delete(id)` | 지우기 전 노트를 읽어 **스냅샷을 반환**한다. 없으면 `null` ([`RULE-NOTE-007`](../rules/note-persistence.md)) |
 | `restore(note)` | 스냅샷을 통째로 INSERT. **id·`created_at`을 보존**하므로 `create`와 다르다 ([`RULE-NOTE-007`](../rules/note-persistence.md)) |
-| `searchNotes(q)` | FTS 접두 매칭, 최대 200건 ([`RULE-SEARCH-*`](../rules/search.md)) |
+| `searchNotes(q)` | FTS 접두 매칭, 최대 200건. 결과는 `NoteSearchHit` = `Note` + `excerpt`(본문이 일치한 자리 주변 글, 아니면 `null`) ([`RULE-SEARCH-*`](../rules/search.md)) |
 | `listRefSummaries()` | 저장된 **모든** 노트의 `{id, title, scripture, citedRefs, createdAt}`만, `created_at DESC`. **200건 상한 없음**, 본문(`body_json`)은 읽지 않고 스키마·데이터를 바꾸지 않는다. 말씀 지도(`useScriptureMap`)가 쓴다 |
+
+`create`·`update`·`restore`는 노트를 쓴 뒤 본문 색인을 채운다. 색인만 실패하면 던지지 않는다([`RULE-SEARCH-008`](../rules/search.md)).
 
 ## 주입 경로
 

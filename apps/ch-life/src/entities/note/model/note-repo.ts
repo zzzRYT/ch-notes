@@ -32,6 +32,9 @@ export type NoteRefSummary = {
   createdAt: number;
 };
 
+/** 검색 결과 한 건. `excerpt`는 본문이 일치했을 때 그 주변 글, 아니면 `null`. */
+export type NoteSearchHit = Note & { excerpt: string | null };
+
 /**
  * 노트 저장소 인터페이스(CONTRACT-NOTE-REPO). 구현은 `api/`의 SQLite 어댑터이고,
  * 사용처는 Composition Root(`app/_layout.tsx`)가 `NoteRepoProvider`로 넘긴 것만 쓴다.
@@ -43,7 +46,7 @@ export type NoteRepo = {
   listRecent(opts: { limit: number }): Promise<Note[]>;
   delete(id: string): Promise<Note | null>;
   restore(note: Note): Promise<void>;
-  searchNotes(query: string): Promise<Note[]>;
+  searchNotes(query: string): Promise<NoteSearchHit[]>;
   /** 저장된 **모든** 노트의 설교 본문·인용 요약. 200건 상한 없음, 최신순. */
   listRefSummaries(): Promise<NoteRefSummary[]>;
 };

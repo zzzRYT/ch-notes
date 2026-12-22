@@ -6,6 +6,8 @@ import { formatNoteCard } from "../lib/format-card";
 
 type Props = {
   note: Note;
+  /** 검색 결과에서 본문이 일치한 자리 주변 글. */
+  excerpt?: string | null;
   onPress: () => void;
   isFirst?: boolean;
   swipeOpen?: boolean;
@@ -16,6 +18,7 @@ type Props = {
 
 export function NoteCard({
   note,
+  excerpt,
   onPress,
   isFirst,
   swipeOpen = false,
@@ -27,7 +30,7 @@ export function NoteCard({
   const compact = density === "compact";
   const { title, timeLabel, preacher, scripture } = formatNoteCard(note);
   const hasSub = !!(preacher || scripture);
-  const a11yLabel = [timeLabel, title, preacher, scripture]
+  const a11yLabel = [timeLabel, title, preacher, scripture, excerpt]
     .filter(Boolean)
     .join(", ");
 
@@ -70,6 +73,11 @@ export function NoteCard({
             "\u00a0"
           )}
         </Text>
+        {excerpt && (
+          <Text numberOfLines={2} className="text-ink-2 text-label">
+            {excerpt}
+          </Text>
+        )}
       </View>
     </Pressable>
   );

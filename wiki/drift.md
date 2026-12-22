@@ -19,7 +19,7 @@
 | A5 | 인용 블록 3상태(Loading/Loaded/Error) | 항상 loaded, 나머지는 도달 불가 | [`RULE-EDIT-007`](rules/editor-insert.md) |
 | A6 | 설정은 MMKV | `settings.json` 파일 | [`ADR-0004`](decisions/ADR-0004-settings-file.md) |
 | A7 | 목록 정렬 `updatedAt DESC` | `created_at DESC` | [`ADR-0008`](decisions/ADR-0008-created-at-ordering.md) |
-| A8 | FTS에 `body_text` 색인 | 빈 문자열로 색인 → 본문 검색 불가 | [`ADR-0007`](decisions/ADR-0007-fts-scope.md) |
+| ~~A8~~ | ~~FTS에 `body_text` 색인~~ | **해소(2026-12-22, #86)** — 계획대로 본문 평문을 색인한다 | [`ADR-0030`](decisions/ADR-0030-note-body-index.md) |
 | A9 | FTS `content='notes'` 외부 콘텐츠 테이블 | 독립 테이블 + 트리거 3개 | [`CONTRACT-DB-NOTES`](contracts/CONTRACT-DB-NOTES.md) |
 | A10 | 개역한글 1961, 공공도메인 | Open Bible 한국어판, CC BY-SA 4.0 | [`ADR-0009`](decisions/ADR-0009-bible-source.md) |
 | A11 | ref 파서는 `bible-passage-reference-parser` + 한국어 어댑터 | 의존성 없는 자체 별칭 표 | [`RULE-REF-002`](rules/scripture-ref.md) — 근거 미기록 |
@@ -66,16 +66,8 @@ FSD 전환([`ADR-0024`](decisions/ADR-0024-fsd-ddd-architecture.md))에서 `apps
 ### B7. 태블릿에는 메타 헤더 → 본문 포커스 핸드오프가 없다
 `TabletWorkspace`는 `SermonMetaHeader`에 `onSubmitLast`를 넘기지 않는다. 폰에서는 되고 태블릿에서는 안 되는 동작이다. → [`RULE-UI-002`](rules/layout-a11y.md)
 
-### B8. 태블릿 검색과 폰 검색이 다른 구현
-폰은 `repo.searchNotes`(FTS)를, 태블릿 사이드바는 메모리 목록 필터링을 쓴다. 차이가 세 가지다.
-
-| | 폰 | 태블릿 사이드바 |
-|---|---|---|
-| 매칭 | FTS5 접두(토큰 경계) | `includes()` 부분 문자열 |
-| 대상 | 전체 `notes_fts` | `listRecent({limit:200})`로 **미리 불러온 200건만** |
-| 본문 | 안 걸림 | 제목 없는 노트는 `noteTitleOrFallback`이 본문 앞 40자로 대체 → **본문 일부가 걸린다** |
-
-세 번째가 특히 문제다 — [`RULE-SEARCH-001`](rules/search.md)의 "본문 검색은 동작하지 않는다"가 태블릿에서는 그대로 참이 아니다.
+### B8. ~~태블릿 검색과 폰 검색이 다른 구현~~ (2026-12-22 해소, #86)
+태블릿 사이드바가 미리 불러온 200건을 부분 문자열로 거르던 메모리 필터를 지우고 폰과 같은 `useNoteSearch` → `repo.searchNotes`를 쓴다. 태블릿에서 되던 **단어 중간 일치는 없어졌다** — `설교`로 `주일설교`를 찾던 사용자에게는 줄어든 동작이다. → [`RULE-SEARCH-001`](rules/search.md), [`RULE-SEARCH-002`](rules/search.md)
 
 ### B9. 테마 토큰이 두 세대 공존
 `ThemeProvider`의 팔레트에 남은 구 필드와 신 토큰(`ink/paper/rule/ink2..4`)이 일부 공존한다. **완전히 중복된 네 필드는 2026-10-07에 제거했다** — `surface→paper`, `text→ink`, `line→rule`, `quoteBar→ink4`. 네 변형에서 각 값이 같아 색 변화는 없다.
@@ -299,7 +291,7 @@ RN 컴포넌트 테스트 라이브러리가 설치되어 있지 않다. 에디�
 `docs/legal/privacy-policy.md` 8장이 약속한 "앱 내에서 노트를 직접 수정·**삭제**"는 **1.0.1에서 실제로 구현됐다** — 목록 스와이프·에디터·태블릿 세 경로 + 되돌리기(`01a0125`, `640a62c`, `196de89`). [`RULE-NOTE-007`](rules/note-persistence.md)이 정반대로 뒤집혔다. 공개 문서 쪽은 손댈 것이 없다.
 
 ### D2. ~~검색창이 되지 않는 검색을 안내한다~~ (2026-10-09 해소, #94·#96·#108)
-~~placeholder: `검색 — 제목, 본문, 인용`. 본문 검색은 동작하지 않는다~~([`RULE-SEARCH-001`](rules/search.md)). **해소** — 폰 `NotesPage` placeholder를 `검색 — 제목, 인용`으로 고쳐 태블릿 사이드바와 맞췄다. 본문 검색 자체는 여전히 없다. 태블릿 성경 패널 안내도 절 번호가 필수인 `lookupVerses`에 맞춰 `책 장:절 (예: 창 1:1-5)`로 고쳤다.
+~~placeholder: `검색 — 제목, 본문, 인용`. 본문 검색은 동작하지 않는다~~([`RULE-SEARCH-001`](rules/search.md)). **해소** — 폰 `NotesPage` placeholder를 `검색 — 제목, 인용`으로 고쳐 태블릿 사이드바와 맞췄다. 2026-12-22에 본문 검색이 실제로 들어가면서(#86) 두 화면 모두 `검색 — 제목, 본문, 인용`이 됐다. 태블릿 성경 패널 안내도 절 번호가 필수인 `lookupVerses`에 맞춰 `책 장:절 (예: 창 1:1-5)`로 고쳤다.
 
 ### D3. 플랫폼 표기가 문서마다 다르다
 `README.md`와 `CLAUDE.md`는 "웹 + 모바일"이라 하고, `DESIGN.md`·v1 spec은 "웹은 V1/V2 범위 밖"이라 한다. `package.json`에 `web` 스크립트가 있고 `app.config.ts`에 웹 favicon 설정이 있다.
@@ -322,7 +314,7 @@ RN 컴포넌트 테스트 라이브러리가 설치되어 있지 않다. 에디�
 |---|---|---|
 | E1 | 성경 데이터를 개역한글에서 Open Bible(CC BY-SA)로 바꾼 이유는? Week 0 라이선스 검증에서 무엇이 나왔나? | [`ADR-0009`](decisions/ADR-0009-bible-source.md) |
 | E2 | 목록 정렬을 `updated_at`에서 `created_at`으로 바꾼 이유는? | [`ADR-0008`](decisions/ADR-0008-created-at-ordering.md) |
-| E3 | 본문 FTS 색인을 비운 것은 의도적 보류인가, 빠뜨린 배선인가? | [`ADR-0007`](decisions/ADR-0007-fts-scope.md) |
+| ~~E3~~ | ~~본문 FTS 색인을 비운 것은 의도적 보류인가, 빠뜨린 배선인가?~~ **더 묻지 않는다(2026-12-22)** — #86에서 본문을 색인하기로 했다. 당시 이유는 끝내 기록되지 않았다. | [`ADR-0007`](decisions/ADR-0007-fts-scope.md), [`ADR-0030`](decisions/ADR-0030-note-body-index.md) |
 | E4 | 설정 저장을 MMKV에서 파일로 바꾼 이유는? 네이티브 의존성 회피가 맞나? | [`ADR-0004`](decisions/ADR-0004-settings-file.md) |
 | E5 | 자동완성 삽입 후 원본 참조 텍스트를 지우기로 한 이유는? (계획은 유지였다) | A4 |
 | ~~E6~~ | ~~노트 삭제 기능을 넣지 않은 것은 의도인가?~~ **해소** — 1.0.1에 삭제+되돌리기가 들어갔다. | D1, [`RULE-NOTE-007`](rules/note-persistence.md) |

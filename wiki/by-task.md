@@ -129,23 +129,22 @@
 
 ## 4. 검색
 
-**먼저 읽는다** — POL-NOTE-003 · RULE-SEARCH-001 · RULE-SEARCH-005 · RULE-SEARCH-002 · RULE-SEARCH-006 · RULE-SEARCH-007 · [ADR-0007](decisions/ADR-0007-fts-scope.md) · [ADR-0008](decisions/ADR-0008-created-at-ordering.md)
+**먼저 읽는다** — POL-NOTE-003 · RULE-SEARCH-001 · RULE-SEARCH-008 · RULE-SEARCH-003 · RULE-SEARCH-005 · RULE-SEARCH-002 · RULE-SEARCH-006 · RULE-SEARCH-007 · RULE-SEARCH-009 · [ADR-0030](decisions/ADR-0030-note-body-index.md) · [ADR-0008](decisions/ADR-0008-created-at-ordering.md)
 
-**코드** `src/entities/note/api/sqlite-note-repo.ts`(`searchNotes`) · `src/entities/note/api/schema.sql`(FTS 트리거) · `src/pages/notes/ui/NotesPage.tsx`(검색창) · `src/pages/notes/ui/NoteListSidebar.tsx`(태블릿)
-**테스트** `src/entities/note/api/__tests__/note-repo-search.test.ts` (5/7)
+**코드** `src/entities/note/api/sqlite-note-repo.ts`(`searchNotes`·`indexBody`) · `src/entities/note/lib/body-text.ts`(평문·미리보기) · `src/entities/note/api/migrate.ts`(`reindexNoteBodies`) · `src/entities/note/api/schema.sql`(FTS 트리거) · `src/features/note/search/model/useNoteSearch.ts` · `src/pages/notes/ui/NotesPage.tsx`(폰) · `src/pages/notes/ui/NoteListSidebar.tsx`(태블릿)
+**테스트** `src/entities/note/api/__tests__/{note-repo-search,body-search}.test.ts` · `src/features/note/import/model/__tests__/import-note.test.ts` · `src/pages/notes/ui/__tests__/note-search.test.tsx` (8/9)
 
 **같은 변경에서 함께 고친다**
-1. **검색 구현이 둘이다** — 폰은 FTS, 태블릿 사이드바는 메모리 필터. 검색 범위를 바꾸면 두 곳 다.
-2. FTS 트리거는 `src/entities/note/api/schema.sql`과 `src/entities/note/api/sqlite-note-repo.ts`(`NOTE_SCHEMA_SQL`) 양쪽에.
-3. 본문 검색을 실제로 켠다면: 트리거 + `src/entities/note/api/sqlite-note-repo.ts`(트리거만으로는 `body_json`을 못 푼다) + 기존 노트 재색인 + placeholder 문구 + RULE-SEARCH-001·[ADR-0007](decisions/ADR-0007-fts-scope.md) + [`drift.md`](drift.md) A8/D2/E3까지 전부.
+1. FTS 트리거는 `src/entities/note/api/schema.sql`과 `src/entities/note/api/sqlite-note-repo.ts`(`NOTE_SCHEMA_SQL`) 양쪽에. 트리거 이름은 바꾸지 않는다([CONTRACT-DB-NOTES](contracts/CONTRACT-DB-NOTES.md)).
+2. `notes`의 본문을 쓰는 새 경로를 만들면 `indexBody`도 부른다. 빠뜨리면 다음 실행까지 본문으로 못 찾는다.
+3. `noteBodyText`를 바꾸면 이미 색인된 노트는 옛 평문 그대로다. 재색인 방법을 함께 정한다(ADR-0030 귀결).
+4. 검색 범위를 바꾸면 placeholder 문구(폰·태블릿 두 곳)와 `docs/store/support.md`의 답변도.
 
 **함정**
-- placeholder는 `검색 — 제목, 인용`(폰·태블릿 동일)이다. 본문 검색을 켜면 문구도 바꾼다(D2).
-- ⚠️ **태블릿은 다르게 동작한다**(B8) — 부분 문자열 매칭, 미리 불러온 200건만, 그리고 **제목 없는 노트는 본문 앞 40자가 검색된다**.
 - 접두 `*`는 마지막 토큰에만 붙는다 — `주일 설교`에서 `주일`은 정확히 일치해야 한다.
 - 같은 절이라도 삽입 경로에 따라 저장된 문자열이 달라 검색 결과가 갈린다(B4).
 - 200건 상한에는 증거도 의도 기록도 없다.
-- 본문 미색인이 의도인지 누락인지 모른다(E3).
+- 검색은 최근 200건 밖의 노트도 연다. 태블릿 목록은 200건만 들고 있다(RULE-SEARCH-004).
 
 ---
 

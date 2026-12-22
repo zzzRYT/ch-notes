@@ -13,6 +13,7 @@ export {
   type NoteInput,
   type NotePatch,
   type NoteRefSummary,
+  type NoteSearchHit,
 } from "./model/note-repo";
 export {
   makeQuoteBlock,
