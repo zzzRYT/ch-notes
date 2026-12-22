@@ -1,4 +1,4 @@
-import { formatTime, noteTitleOrFallback, type Note } from "@/entities/note";
+import { formatTime, noteTitleOrFallback, type Note, type NoteSort } from "@/entities/note";
 
 export type FormattedCard = {
   title: string;
@@ -7,10 +7,10 @@ export type FormattedCard = {
   scripture: string | null;
 };
 
-export function formatNoteCard(note: Note): FormattedCard {
+export function formatNoteCard(note: Note, sortBy: NoteSort = "createdAt"): FormattedCard {
   return {
     title: noteTitleOrFallback(note),
-    timeLabel: formatTime(note.createdAt),
+    timeLabel: formatTime(note[sortBy]),
     preacher: note.preacher?.trim() || null,
     scripture: note.scripture?.trim() || null,
   };

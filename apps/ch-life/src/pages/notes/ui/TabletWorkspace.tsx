@@ -23,12 +23,15 @@ import {
 } from "@/features/note/delete";
 import { exportNote } from "@/features/note/export";
 import { useNoteImport } from "@/features/note/import";
+import { useNoteSearch } from "@/features/note/search";
 import { showFeedback } from "@/shared/lib";
 import { useTheme } from "@/shared/ui";
 import {
   NoteEditor,
   SermonMetaHeader,
+  saveLive,
   useNoteDraft,
+  type NoteEditorHandle,
   type NoteDraftPatch,
 } from "@/widgets/note-editor";
 import { NoteListSidebar } from "./NoteListSidebar";
@@ -52,6 +55,9 @@ export function TabletWorkspace() {
   const repo = useNoteRepo();
   const { runImport } = useNoteImport(repo);
   const [notes, setNotes] = useState<Note[]>([]);
+  const search = useNoteSearch(repo, notes);
+  const { setResults } = search;
+  const editorRef = useRef<NoteEditorHandle>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const [leftOpen, setLeftOpen] = useState(true);
@@ -74,7 +80,7 @@ export function TabletWorkspace() {
     [repo],
   );
 
-  // 저장이 끝나면 사이드바 캐시도 같은 값으로 맞춘다 — 다시 읽지 않는다.
+  // 기본 목록은 캐시를 갱신하고, 검색·필터·수정일 목록은 이 변경을 보고 다시 조회한다.
   const handleSaved = useCallback((id: string, patch: NoteDraftPatch) => {
     setNotes((prev) =>
       prev.map((n) =>
@@ -104,41 +110,63 @@ export function TabletWorkspace() {
     snapshot,
   } = draft;
 
+  // 복원도 선택을 바꿀 수 있다. 입력할 때마다 목록을 다시 읽지 않고 최신 초안을 저장한다.
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const switching = useRef(false);
+  const saveBeforeSwitch = useCallback(async () => {
+    if (switching.current || deletingRef.current) return false;
+    if (!selectedIdRef.current) return true;
+    switching.current = true;
+    try {
+      await saveLive(draftRef.current, editorRef);
+      return true;
+    } catch {
+      draftRef.current.setSaveErr("저장 실패");
+      return false;
+    } finally {
+      switching.current = false;
+    }
+  }, []);
+
   // Reload after note deletion/restoration, selecting a restored note first.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const list = await loadNotes(selectedIdRef.current);
+      const current = selectedIdRef.current;
+      const list = await loadNotes(current);
       if (cancelled) return;
       setNotes(list);
+      if (current !== selectedIdRef.current) return;
       const restoredId = useNoteDeleteStore.getState().lastRestoredNoteId;
-      setSelectedId((current) => {
-        if (restoredId && list.some((note) => note.id === restoredId)) {
-          return restoredId;
+      if (restoredId && restoredId !== current && list.some((n) => n.id === restoredId)) {
+        if (await saveBeforeSwitch() && !cancelled && current === selectedIdRef.current) {
+          setSelectedId(restoredId);
         }
-        if (current && list.some((note) => note.id === current)) return current;
-        return list[0]?.id ?? null;
-      });
+      } else if (!current || !list.some((n) => n.id === current)) {
+        setSelectedId(list[0]?.id ?? null);
+      }
     })().catch((e) => console.warn("workspace load failed", e));
     return () => {
       cancelled = true;
     };
-  }, [loadNotes, noteRevision]);
+  }, [loadNotes, noteRevision, saveBeforeSwitch]);
 
   const handleSelect = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      if (id === selectedId || !(await saveBeforeSwitch())) return;
       setSelectedId(id);
       if (notes.some((note) => note.id === id)) return;
       loadNotes(id)
         .then(setNotes)
         .catch((e) => console.warn("workspace load failed", e));
     },
-    [notes, loadNotes],
+    [notes, loadNotes, saveBeforeSwitch, selectedId],
   );
 
   const handleDelete = useCallback(
     async (id: string) => {
-      if (deletingRef.current) return;
+      if (deletingRef.current || switching.current) return;
       deletingRef.current = true;
       setDeletingId(id);
       try {
@@ -150,6 +178,7 @@ export function TabletWorkspace() {
         if (deleted) {
           const remaining = notes.filter((note) => note.id !== id);
           setNotes(remaining);
+          setResults((prev) => prev?.filter((n) => n.id !== id) ?? null);
           if (selectedId === id) setSelectedId(remaining[0]?.id ?? null);
         }
       } catch (error) {
@@ -166,26 +195,29 @@ export function TabletWorkspace() {
         setDeletingId(null);
       }
     },
-    [repo, selectedId, flushAutoSave, notes],
+    [repo, selectedId, flushAutoSave, notes, setResults],
   );
 
   const createNote = useCallback(async () => {
+    if (!(await saveBeforeSwitch())) return;
     const id = await createBlankNote(repo);
     const fresh = await repo.listRecent({ limit: 200 });
     setNotes(fresh);
     setSelectedId(id);
-  }, [repo]);
+  }, [repo, saveBeforeSwitch]);
 
   const handleImport = useCallback(async () => {
+    if (!(await saveBeforeSwitch())) return;
     const { summary, message } = await runImport();
     if (summary && summary.imported > 0) {
+      if (summary.overwrittenId === selectedIdRef.current) draftRef.current.reload();
       setNotes(await loadNotes(selectedIdRef.current));
     }
     const acted = summary
       ? summary.imported > 0 || summary.skipped > 0
       : Boolean(message);
     if (acted) Alert.alert("가져오기", message);
-  }, [loadNotes, runImport]);
+  }, [loadNotes, runImport, saveBeforeSwitch]);
 
   const handleExport = useCallback(async () => {
     if (!selectedId) return;
@@ -222,7 +254,8 @@ export function TabletWorkspace() {
       {leftOpen ? (
         <View className="w-pane-left">
           <NoteListSidebar
-            notes={notes}
+            list={search}
+            revision={notes}
             selectedId={selectedId}
             onSelect={handleSelect}
             onDelete={(id) => void handleDelete(id)}
@@ -313,6 +346,7 @@ export function TabletWorkspace() {
         )}
         {selectedId ? (
           <NoteEditor
+            ref={editorRef}
             body={body}
             onChangeBody={draft.setBody}
             header={

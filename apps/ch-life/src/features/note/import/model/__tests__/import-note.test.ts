@@ -12,7 +12,7 @@ jest.mock("expo-file-system/legacy", () => ({
   readAsStringAsync: async () => mockFile,
 }));
 
-const md = (text: string) => `---\nid: SHARED1\ntitle: 나눔\nschemaVersion: 1\n---\n\n${text}\n`;
+const md = (text: string) => `---\nid: SHARED1\ntitle: 나눔\npreacher: 김   목사\nschemaVersion: 1\n---\n\n${text}\n`;
 
 test("가져온 본문은 신규·덮어쓰기·새 노트 어느 쪽이든 검색된다", async () => {
   const db = new Database(":memory:");
@@ -34,10 +34,12 @@ test("가져온 본문은 신규·덮어쓰기·새 노트 어느 쪽이든 검�
   expect(await repo.searchNotes("은혜로운")).toHaveLength(1);
 
   mockFile = md("둘째 글");
-  await pickAndImport(repo, async () => "overwrite");
+  const summary = await pickAndImport(repo, async () => "overwrite");
+  expect(summary.overwrittenId).toBe("SHARED1");
   expect(await repo.searchNotes("은혜로운")).toHaveLength(0);
   expect(await repo.searchNotes("둘째")).toHaveLength(1);
 
   await pickAndImport(repo, async () => "new-id");
-  expect(await repo.searchNotes("둘째")).toHaveLength(2);
+  expect(await repo.searchNotes("둘째", { preacher: "김 목사" })).toHaveLength(2);
+  expect(await repo.listPreacherCounts()).toEqual([{ name: "김 목사", count: 2 }]);
 });

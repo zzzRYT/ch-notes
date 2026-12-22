@@ -9,14 +9,14 @@
 | 사용자 정책 `POL` | 12 |
 | 도메인 규칙 `RULE` | 81 |
 | 계약 `CONTRACT` | 7 |
-| 결정 `ADR` | 30 |
-| **합계** | **130** |
+| 결정 `ADR` | 31 |
+| **합계** | **131** |
 
 | 지표 | 값 |
 |---|---|
-| 자동 증거(test/ci)가 붙은 RULE | **54/81 (67%)** |
-| 나머지 27건 | 수동 QA 또는 현상 서술 — 대부분 UI 계층 |
-| 근거가 기록으로 남아 있는 항목 | 74 |
+| 자동 증거(test/ci)가 붙은 RULE | **55/81 (68%)** |
+| 나머지 26건 | 수동 QA 또는 현상 서술 — 대부분 UI 계층 |
+| 근거가 기록으로 남아 있는 항목 | 75 |
 | 코드에서 추론한 항목 | 51 |
 | **확인 필요 (사용자 답 대기)** | **5** → [`drift.md`](drift.md) E절 |
 
@@ -30,7 +30,7 @@
 | [`POL-LICENSE-001`](policy/POL-LICENSE.md) | MUST | 수동 (waiver) | 기록됨 | 앱에 포함된 성경 본문은 Open Bible 한국어판이며 CC BY-SA 4.0을 따른다. 출처와 라이선스를 앱 안에서 확인할 수 있어야 하고, 재배포되는 본문은 동일 라이선스를 유지한다. |
 | [`POL-NOTE-001`](policy/POL-NOTE.md) | — | — | 기록됨 | 새 노트는 한 번의 탭으로 즉시 열려 바로 입력 가능해야 하고, 저장은 사용자가 의식하지 않아도 자동으로 이루어져야 한다. |
 | [`POL-NOTE-002`](policy/POL-NOTE.md) | — | — | 기록됨 | 노트 상단에 설교 제목·날짜·설교자·장소·생명양식(대표 본문)을 항상 보이는 형태로 기록할 수 있어야 한다. |
-| [`POL-NOTE-003`](policy/POL-NOTE.md) | — | — | 코드추론 | 노트는 날짜별로 묶여 최신순으로 보이고, 제목·본문에 쓴 말·인용한 구절로 찾을 수 있어야 한다. |
+| [`POL-NOTE-003`](policy/POL-NOTE.md) | — | — | 코드추론 | 폰과 태블릿에서 노트를 설교자별로 모아 보고, 작성일이나 수정일 최신순으로 읽고, 제목·쓴 본문·인용한 구절로 찾을 수 있어야 한다. |
 | [`POL-PORT-001`](policy/POL-PORTABILITY.md) | — | — | 기록됨 | 노트 한 개는 언제든 표준 Markdown 파일로 내보낼 수 있어야 하고, 그 파일은 다른 마크다운 앱에서 열려야 하며, 다시 가져와도 내용이 보존되어야 한다. |
 | [`POL-PRIVACY-001`](policy/POL-PRIVACY.md) | MUST NOT | waiver | 기록됨 | 앱은 사용자 콘텐츠(노트·인용·설정)와 식별 정보를 외부로 전송하지 않는다. 계정도 서버도 없다. 예외는 Firebase Analytics의 익명 통계(자동 수집 + 화면 조회 screen_view)뿐이다(ADR-0029). |
 | [`POL-RELEASE-001`](policy/POL-RELEASE.md) | MUST | 자동 | 기록됨 | OTA 업데이트는 CI(타입체크·린트·테스트)가 통과한 커밋에서만 발행되고, 사용자에게 닿는 production 채널은 release 가지에서만 낸다. 네이티브 변경은 OTA로 전달할 수 없으므로 새 빌드를 낸다. |
@@ -81,11 +81,11 @@
 | [`RULE-NOTE-001`](rules/note-persistence.md) | MUST | 수동 (waiver) | 기록됨 | 모든 노트는 앱 문서 디렉터리의 ch-life.db 한 파일에 저장되며, 어떤 경로로도 자동 전송·동기화·백업되지 않는다. |
 | [`RULE-NOTE-002`](rules/note-persistence.md) | MUST | 자동 | 기록됨 | 노트 부분 수정 시 null을 넘기면 해당 필드를 비우고, undefined(생략)면 기존 값을 유지한다. 존재하지 않는 id에 대한 수정은 예외를 던진다. |
 | [`RULE-NOTE-003`](rules/note-persistence.md) | MUST | 자동 | 코드추론 | 노트 id는 36진수 타임스탬프 10자 + 36진수 난수 10자를 대문자로 이어붙인 20자 문자열이다. ULID가 아니다. |
-| [`RULE-NOTE-004`](rules/note-persistence.md) | MUST | 자동 | 코드추론 | 노트 목록과 검색 결과는 created_at 내림차순으로 정렬하고 한 번에 최대 200건을 읽는다. 노트를 수정해도 순서는 바뀌지 않는다. |
+| [`RULE-NOTE-004`](rules/note-persistence.md) | MUST | 자동 | 코드추론 | 목록과 검색은 작성일 최신순이 기본이고 수정일 최신순으로 바꿀 수 있다. 설교자 한 명을 선택하거나 전체로 해제할 수 있다. 전체 로컬 노트에 조건과 정렬을 적용한 뒤 최대 200건을 표시한다. |
 | [`RULE-NOTE-005`](rules/note-persistence.md) | MUST | 자동 | 기록됨 | 스키마 변경은 버전 번호나 마이그레이션 이력 테이블 없이, 매 실행마다 PRAGMA table_info로 누락 컬럼만 찾아 ALTER 한다. 몇 번을 실행해도 결과가 같아야 한다. |
 | [`RULE-NOTE-006`](rules/note-persistence.md) | MAY | 수동 | 기록됨 | 새 노트 버튼을 누르면 빈 문단 하나를 가진 노트가 즉시 DB에 생성된다. 사용자가 아무것도 쓰지 않고 나가도 그 빈 노트는 남는다. |
 | [`RULE-NOTE-007`](rules/note-persistence.md) | MUST | 자동 | 기록됨 | 노트는 목록 스와이프·에디터·태블릿 세 경로에서 삭제할 수 있다. 에디터 삭제는 확인 후 실행하고 기존 목록 화면으로 돌아간다. delete는 지우기 전에 노트 전체를 스냅샷으로 반환하고, 그 스냅샷으로 되돌리는 undo 경로가 제공된다. "실행 취소" 배너는 10초 유지된다. 되돌리기는 id와 created_at까지 원본 그대로 복원한다. |
-| [`RULE-NOTE-008`](rules/note-persistence.md) | MUST | 자동 | 코드추론 | 노트 목록은 createdAt의 날짜로 묶고 최신 날짜 그룹이 위에 온다. 같은 그룹 안에서도 createdAt 내림차순이며 updatedAt은 무시한다. |
+| [`RULE-NOTE-008`](rules/note-persistence.md) | MUST | 자동 | 코드추론 | 목록은 선택한 작성일 또는 수정일의 로컬 날짜로 묶는다. 그룹과 그룹 안의 노트 모두 최신순이며 카드의 시각도 같은 필드를 쓴다. |
 
 ### 검색 — [`rules/search.md`](rules/search.md)
 
@@ -94,10 +94,10 @@
 | [`RULE-SEARCH-001`](rules/search.md) | MUST | 자동 | 기록됨 | 노트 검색은 title, 사용자가 쓴 본문의 평문(body_text), cited_refs를 대상으로 하며 폰과 태블릿이 같다. 강조 구분자는 색인하지 않고, 성경 인용 블록의 절 본문도 색인하지 않는다. |
 | [`RULE-SEARCH-002`](rules/search.md) | MUST | 자동 | 코드추론 | 검색어는 FTS 접두 질의(query*)로 변환된다. 토큰의 앞부분과만 일치하며, 단어 중간 일치는 되지 않는다. |
 | [`RULE-SEARCH-003`](rules/search.md) | MUST | 자동 | 코드추론 | 검색어는 띄어쓰기로 나눈 단어마다 앞뒤 문장부호를 떼고 큰따옴표로 감싸 질의한다. 콜론·하이픈·괄호·별표나 AND 같은 FTS5 질의 문법이 들어 있어도 오류가 나지 않는다. 남는 단어가 없으면 빈 결과를 반환한다. |
-| [`RULE-SEARCH-004`](rules/search.md) | SHOULD | 자동 | 코드추론 | 검색창 입력이 멈춘 뒤 200ms에 질의하고, 입력이 비면 즉시 전체 목록으로 되돌아간다. 결과가 없으면 "검색 결과 없음"을 보여준다. |
+| [`RULE-SEARCH-004`](rules/search.md) | SHOULD | 자동 | 코드추론 | 검색창 입력이 멈춘 뒤 200ms에 질의하고, 입력이 비면 설교자와 정렬을 유지한 목록으로 되돌아간다. 결과가 없으면 "검색 결과 없음"을 보여준다. |
 | [`RULE-SEARCH-005`](rules/search.md) | 현상 서술 | 자동 | 코드추론 | cited_refs에는 인용을 만든 경로에 따라 서로 다른 표기가 저장된다. 따라서 같은 절이라도 검색어 형태에 따라 찾히기도 하고 찾히지 않기도 한다. |
-| [`RULE-SEARCH-006`](rules/search.md) | MUST | 자동 | 코드추론 | 검색 결과는 created_at 내림차순으로 정렬된다. |
-| [`RULE-SEARCH-007`](rules/search.md) | 현상 서술 | — | 코드추론 | 검색 결과는 최대 200건까지만 반환된다. 그 뒤는 조용히 잘린다. |
+| [`RULE-SEARCH-006`](rules/search.md) | MUST | 자동 | 코드추론 | 검색어와 설교자 조건을 모두 만족하는 노트를 작성일(기본) 또는 수정일 최신순으로 보여 준다. 설교자 이름은 FTS 검색 대상에 추가하지 않는다. |
+| [`RULE-SEARCH-007`](rules/search.md) | 현상 서술 | 자동 | 코드추론 | 전체 로컬 노트에 검색·설교자 조건과 정렬을 적용한 뒤 최대 200건만 반환한다. 추가 페이지는 없다. |
 | [`RULE-SEARCH-008`](rules/search.md) | MUST | 자동 | 기록됨 | 노트를 만들거나 본문을 고치거나 복원하거나 가져오면 body_text가 그 본문으로 바뀌고, 지우면 색인도 사라진다. 매 실행의 마이그레이션은 body_text가 빈 노트만 재색인한다. 업그레이드 전에 쓴 노트와 이전 번들로 되돌아간 동안 바뀐 노트도 여기서 채워진다. 색인이나 재색인이 실패해도 노트 저장과 앱 실행은 막지 않으며, 재색인은 notes를 고치지 않는다. |
 | [`RULE-SEARCH-009`](rules/search.md) | MUST | 자동 | 기록됨 | 본문이 일치한 결과에는 일치한 단어 주변 글을 최대 두 줄로 보여준다. 제목이나 인용만 일치했으면 보여주지 않는다. |
 
@@ -180,7 +180,7 @@
 | [`CONTRACT-DB-NOTES`](contracts/CONTRACT-DB-NOTES.md) | 기록됨 | 노트는 ch-life.db의 notes 테이블에 저장되고, 검색은 notes_fts 가상 테이블에 트리거로 동기화된다. 이 DDL은 두 파일에 중복 기록되어 있으며 항상 함께 바뀌어야 한다. |
 | [`CONTRACT-DOMAIN-NOTE`](contracts/CONTRACT-DOMAIN-NOTE.md) | 코드추론 | 노트 엔티티가 소유하는 Note / BlockNode / CitationVerse 타입 정의. DB 행, 마크다운 파일, 화면 상태가 모두 이 모양으로 수렴한다. 인용 스냅샷은 성경 엔티티를 참조하지 않고 본문·참조·판본(editionId)을 스스로 든다. |
 | [`CONTRACT-MD-NOTE`](contracts/CONTRACT-MD-NOTE.md) | 기록됨 | 노트 하나는 YAML frontmatter + 표준 Markdown 본문을 가진 .md 파일 하나로 표현된다. 이 형식은 앱 밖으로 나가므로 하위 호환을 깨면 이미 내보낸 파일을 다시 읽을 수 없다. |
-| [`CONTRACT-NOTE-REPO`](contracts/CONTRACT-NOTE-REPO.md) | 코드추론 | 화면은 SQL을 직접 쓰지 않고 NoteRepo 인터페이스의 여덟 함수만 사용한다. 인터페이스는 entities/note/model에, SQLite 구현은 entities/note/api에 있고, 구현 인스턴스는 app/_layout.tsx(Composition Root)가 만들어 NoteRepoProvider로 넘긴다. 구현은 DbAdapter에만 의존해 프로덕션(expo-sqlite)과 테스트(better-sqlite3)에서 같은 코드로 동작한다. |
+| [`CONTRACT-NOTE-REPO`](contracts/CONTRACT-NOTE-REPO.md) | 코드추론 | 화면은 SQL을 직접 쓰지 않고 NoteRepo 인터페이스만 사용한다. 인터페이스는 entities/note/model에, SQLite 구현은 entities/note/api에 있고, 구현 인스턴스는 app/_layout.tsx(Composition Root)가 만들어 NoteRepoProvider로 넘긴다. 구현은 DbAdapter에만 의존해 프로덕션(expo-sqlite)과 테스트(better-sqlite3)에서 같은 코드로 동작한다. |
 | [`CONTRACT-RELEASE`](contracts/CONTRACT-RELEASE.md) | 기록됨 | 앱은 Hot Updater(OTA)와 EAS Build 두 경로로만 사용자에게 닿는다. OTA 번들은 앱 버전(updateStrategy appVersion)과 채널에 묶이므로 version을 올리면 기존 설치본에는 전달되지 않는다. |
 | [`CONTRACT-SETTINGS-FILE`](contracts/CONTRACT-SETTINGS-FILE.md) | 기록됨 | 앱 설정은 문서 디렉터리의 settings.json 하나에 객체 그대로 직렬화된다. fontScale과 themePreference는 필수이며, 나머지 필드는 없거나 잘못돼도 개별 폴백한다. |
 
@@ -218,6 +218,7 @@
 | [`ADR-0028`](decisions/ADR-0028-dev-branch.md) | 기록됨 | 작업 가지는 dev에서 나서 dev로 돌아가고, main에는 실제로 출시할 내용만 dev→main 머지로 들인다. dev는 직접 푸시를 허용한다. main·dev 병합은 아무것도 발행하지 않으며, preview OTA도 수동 실행으로만 낸다. |
 | [`ADR-0029`](decisions/ADR-0029-firebase-analytics.md) | 기록됨 | 네이티브 빌드에 Firebase Analytics(GA4)를 넣어 익명 사용 통계를 수집한다. 노트·성경 인용 등 사용자 콘텐츠는 보내지 않고, 광고 식별자(IDFA)는 쓰지 않는다. 계정·서버·동기화가 없다는 나머지 ADR-0012는 그대로다. |
 | [`ADR-0030`](decisions/ADR-0030-note-body-index.md) | 기록됨 | 사용자가 쓴 본문의 평문을 notes_fts.body_text에 채워 검색한다. 평문은 앱 코드가 쓰고, 트리거는 본문이 바뀔 때 body_text를 빈 문자열로 되돌린다. 매 실행의 마이그레이션은 body_text가 빈 노트만 골라 채운다. 폰과 태블릿은 같은 저장소 검색을 쓴다. |
+| [`ADR-0031`](decisions/ADR-0031-note-list-options.md) | 기록됨 | 작성일 최신순을 기본으로 유지하고 수정일 최신순과 설교자 필터를 목록·검색에 함께 적용한다. 날짜 그룹과 시각도 같은 기준을 쓴다. |
 
 ## 정본이 아닌 것
 

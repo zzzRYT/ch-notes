@@ -82,7 +82,7 @@ confidence: 코드추론
 - **절 번호**: 인용 블록의 각 절은 본문만 저장되므로, 다시 읽을 때 시작 절부터 1씩 증가한다고 **가정**해 재구성한다. 참조를 파싱할 수 없으면 `verses`는 빈 배열이 되고 인용 블록은 참조만 남는다.
 - **문단 내 빈 줄**: 빈 줄은 블록 경계이므로 하나의 문단 안에 빈 줄을 유지할 수 없다.
 - **heading level 4 이상**: 3으로 낮춰 읽는다.
-- **작성·수정 시각**: `repo.create`의 입력 타입에 `createdAt`/`updatedAt`이 없고 두 컬럼 모두 `Date.now()`로 채운다. 가져온 노트는 파일에 적힌 원래 시각이 아니라 **가져오기를 실행한 시각**을 갖는다. 목록이 `created_at` 내림차순이므로([`ADR-0008`](../decisions/ADR-0008-created-at-ordering.md)) 오래된 설교 노트를 가져오면 목록 맨 위로 올라온다.
+- **작성·수정 시각**: `repo.create`의 입력 타입에 `createdAt`/`updatedAt`이 없고 두 컬럼 모두 `Date.now()`로 채운다. 가져온 노트는 파일에 적힌 원래 시각이 아니라 **가져오기를 실행한 시각**을 갖는다. 작성일·수정일 모두 최신순이므로([ADR-0031](../decisions/ADR-0031-note-list-options.md)) 오래된 설교 노트를 가져오면 목록 맨 위로 올라온다.
 
 ⚠️ **증거 테스트가 이 규칙의 범위를 덮지 않는다.** `roundtrip.test.ts`는 이름이 "DB → MD → DB"지만 실제로는 `noteToMarkdown` ↔ `markdownToNote`만 부르고 `note-repo.ts`를 한 번도 거치지 않는다. 위의 시각 소실이 자동으로 잡히지 않는 이유다 → [`drift.md` C6](../drift.md).
 
@@ -118,10 +118,14 @@ implemented_by:
   - apps/ch-life/src/features/note/import/model/use-note-import.ts
 verified_by:
   - test: apps/ch-life/src/features/note/import/model/__tests__/import-decision.test.ts
+  - test: apps/ch-life/src/features/note/import/model/__tests__/import-note.test.ts
+  - test: apps/ch-life/src/pages/notes/ui/__tests__/note-search.test.tsx#태블릿에서 자동저장과 현재 노트 덮어쓰기 뒤 필터 결과와 초안을 갱신한다
 confidence: 코드추론
 ```
 
 판정은 **id 하나로만** 한다. 내용이 같은지, 어느 쪽이 최신인지는 보지 않는다 — `updatedAt` 비교도, 내용 해시 중복 제거도 없다. 같은 노트를 두 기기에서 편집한 뒤 한쪽을 가져오면, 사용자가 "덮어쓰기"를 고르는 순간 다른 쪽 수정은 사라진다.
+
+태블릿은 가져오기 전에 현재 초안을 저장하고, 덮어쓴 노트의 id가 현재 편집 중인 id와 같을 때 초안도 다시 읽는다. 가져온 뒤에는 두 화면 모두 기존 목록 옵션을 유지해 다시 조회한다.
 
 한 번에 파일 하나만 고를 수 있고(`multiple: false`), "모두 적용" 선택지는 없다(v1 spec 5.11의 계획분 미구현).
 

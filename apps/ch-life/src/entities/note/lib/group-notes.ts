@@ -1,3 +1,4 @@
+import type { NoteSort } from "../model/note-repo";
 import type { Note } from "../model/types";
 import { stripInlineMarks } from "./inline-marks";
 
@@ -31,23 +32,24 @@ function formatDow(ts: number): string {
 }
 
 export function groupNotesByDay<T extends Note>(
-  notes: ReadonlyArray<T>,
-): ReadonlyArray<NoteGroup<T>> {
+  notes: readonly T[],
+  sortBy: NoteSort = "createdAt",
+): readonly NoteGroup<T>[] {
   const buckets = new Map<string, T[]>();
   for (const n of notes) {
-    const k = dayKey(n.createdAt);
+    const k = dayKey(n[sortBy]);
     const arr = buckets.get(k);
     if (arr) arr.push(n);
     else buckets.set(k, [n]);
   }
   const groups: NoteGroup<T>[] = [];
   for (const [key, items] of buckets.entries()) {
-    items.sort((a, b) => b.createdAt - a.createdAt);
+    items.sort((a, b) => b[sortBy] - a[sortBy]);
     const head = items[0]!;
     groups.push({
       key,
-      date: formatDate(head.createdAt),
-      dow: formatDow(head.createdAt),
+      date: formatDate(head[sortBy]),
+      dow: formatDow(head[sortBy]),
       notes: items,
     });
   }

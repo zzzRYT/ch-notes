@@ -70,23 +70,25 @@ confidence: 코드추론
 
 `makeId`는 `entities/note/lib/make-id.ts` 하나이고 저장소의 `create`와 마크다운 가져오기(frontmatter에 id가 없을 때)가 같이 쓴다. 2026-09-20 이전에는 두 파일에 복제되어 있었다([`drift.md`](../drift.md) B3).
 
-## RULE-NOTE-004 · 목록은 작성일 내림차순
+## RULE-NOTE-004 · 목록은 작성일 또는 수정일 최신순
 
 ```yaml
 id: RULE-NOTE-004
 policy: POL-NOTE-003
 requirement: MUST
-statement: 노트 목록과 검색 결과는 created_at 내림차순으로 정렬하고 한 번에 최대 200건을 읽는다. 노트를 수정해도 순서는 바뀌지 않는다.
+statement: 목록과 검색은 작성일 최신순이 기본이고 수정일 최신순으로 바꿀 수 있다. 설교자 한 명을 선택하거나 전체로 해제할 수 있다. 전체 로컬 노트에 조건과 정렬을 적용한 뒤 최대 200건을 표시한다.
 implemented_by:
-  - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (listRecent, searchNotes)
+  - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (listRecent, searchNotes, listPreacherCounts)
+  - apps/ch-life/src/features/note/search/model/useNoteSearch.ts
+  - apps/ch-life/src/pages/notes/ui/NoteListOptions.tsx
 verified_by:
   - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts#createdAt 내림차순 정렬 (업데이트해도 순서 변하지 않음)
+  - test: apps/ch-life/src/entities/note/api/__tests__/note-repo-search.test.ts#수정·삭제·복원 뒤 설교자 편수와 필터를 다시 계산한다
+  - test: apps/ch-life/src/pages/notes/ui/__tests__/note-search.test.tsx#설교자와 수정일을 검색에 함께 적용하고 전체로 해제한다
 confidence: 코드추론
 ```
 
-계획 단계는 `updated_at DESC`였고([v1 spec 2.2](../../docs/plans/2026-05-17-ch-life-v1-spec.md)) 실제로 그 인덱스가 있었지만, 지금은 `created_at` 기준으로 **의도적으로 전환**되었다 — 스키마에 `DROP INDEX IF EXISTS idx_notes_updated_at`가 남아 있는 것이 그 흔적이다([`ADR-0008`](../decisions/ADR-0008-created-at-ordering.md)). 설교 노트는 "언제 쓴 설교인가"로 찾지 "언제 마지막으로 손댔는가"로 찾지 않는다는 판단으로 읽히나, 근거 기록은 없다.
-
-200건 제한은 페이지네이션 없이 고정이다. 노트가 200개를 넘으면 오래된 것부터 목록에서 사라진다 — 검색에서도 마찬가지다.
+검색창 아래 목록 옵션에서 정렬과 설교자를 고른다. 설교자 편수는 검색어와 관계없이 로컬 전체에서 센다. 양끝 공백을 지우고 연속 공백을 한 칸으로 줄여 이름을 묶고 빈 이름은 제외한다. 이름이 없는 노트도 전체 목록에는 나온다. 선택은 화면 상태로만 유지한다([ADR-0031](../decisions/ADR-0031-note-list-options.md)).
 
 ## RULE-NOTE-005 · 마이그레이션은 버전 없이 멱등이다
 
@@ -157,7 +159,7 @@ source:
 
 배너 유지 시간은 1.0.1의 5초에서 10초로 늘렸다(#25). 에디터에서 지우면 곧바로 목록으로 화면이 바뀌므로, 전환이 끝난 뒤에도 어르신 사용자가 배너를 읽고 "실행 취소"를 찾아 누를 시간이 남아야 한다([`POL-A11Y-001`](../policy/POL-ACCESSIBILITY.md)). 스와이프 삭제 버튼 폭(기본 84px)도 `fontScale`에 비례해 늘어난다 — 글자를 키워도 "삭제"가 잘리지 않는다.
 
-`restore`는 `create`와 달리 id를 새로 발급하지 않고 `created_at`도 보존한다 — 되돌린 노트가 목록에서 원래 자리로 돌아가야 하기 때문이다([`RULE-NOTE-004`](#rule-note-004)의 `created_at DESC` 정렬과 묶여 있다). 그래서 `restore`는 **같은 id의 기존 노트를 덮어쓰지 않는다.**
+`restore`는 `create`와 달리 id를 새로 발급하지 않고 작성·수정 시각도 보존한다 — 되돌린 노트가 목록에서 원래 자리로 돌아가야 하기 때문이다([`RULE-NOTE-004`](#rule-note-004)의 정렬과 묶여 있다). 그래서 `restore`는 **같은 id의 기존 노트를 덮어쓰지 않는다.**
 
 undo 경로의 상태는 두 스토어에 나뉜다(2026-09-20, [`ADR-0024`](../decisions/ADR-0024-fsd-ddd-architecture.md)). 삭제 스냅샷·`noteRevision`·`lastRestoredNoteId`는 `features/note/delete`의 `useNoteDeleteStore`가, 배너 자체는 `shared/lib`의 피드백 스토어가 든다. 배너의 "실행 취소"는 문자열 태그가 아니라 **삭제 시점에 저장소를 닫아 넣은 콜백**이다 — 배너가 사라지면 콜백도 사라지므로, 배너 만료나 다른 안내로의 교체가 스냅샷을 따로 비우지 않아도 되돌릴 길은 없다. 이전 구현은 그 두 경우에 스냅샷을 명시적으로 비웠고 그 테스트 둘은 이 분리에서 제거했다.
 
@@ -165,13 +167,13 @@ undo 경로의 상태는 두 스토어에 나뉜다(2026-09-20, [`ADR-0024`](../
 
 이것은 서술이지 승인된 설계가 아니다. `docs/legal/privacy-policy.md` 8장은 "사용자는 언제든지 앱 내에서 노트를 직접 수정·**삭제**하거나"라고 공개적으로 약속하고 있으나, **구현에는 그 경로가 없다.** 공개 문서와 구현이 어긋난 상태다([`drift.md`](../drift.md) D절).
 
-## RULE-NOTE-008 · 목록 그룹핑은 작성일 기준
+## RULE-NOTE-008 · 목록 그룹과 시각은 선택한 정렬 기준을 따른다
 
 ```yaml
 id: RULE-NOTE-008
 policy: POL-NOTE-003
 requirement: MUST
-statement: 노트 목록은 createdAt의 날짜로 묶고 최신 날짜 그룹이 위에 온다. 같은 그룹 안에서도 createdAt 내림차순이며 updatedAt은 무시한다.
+statement: 목록은 선택한 작성일 또는 수정일의 로컬 날짜로 묶는다. 그룹과 그룹 안의 노트 모두 최신순이며 카드의 시각도 같은 필드를 쓴다.
 implemented_by:
   - apps/ch-life/src/entities/note/lib/group-notes.ts
   - apps/ch-life/src/pages/notes/lib/format-card.ts
@@ -181,6 +183,6 @@ verified_by:
 confidence: 코드추론
 ```
 
-그룹 머리글은 `5월 17일` + 요일이고, 일요일은 `주일`로 표기한다. 카드는 제목이 없으면 본문 앞부분(강조 기호를 벗긴 40자)으로, 그것도 없으면 `(빈 노트)`로 대체한다. 카드에는 작성 시각(`HH:mm`), 설교자, 생명양식이 함께 표시된다.
+그룹 머리글은 `5월 17일` + 요일이고, 일요일은 `주일`로 표기한다. 카드는 제목이 없으면 본문 앞부분(강조 기호를 벗긴 40자)으로, 그것도 없으면 `(빈 노트)`로 대체한다. 카드에는 선택한 기준의 시각(`HH:mm`), 설교자, 생명양식이 함께 표시된다.
 
 날짜 계산은 기기 로컬 타임존을 쓴다. 테스트는 `TZ=Asia/Seoul`로 고정해 실행한다(`pnpm test`).

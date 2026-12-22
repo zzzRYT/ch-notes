@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
   extractCitedRefs,
   type BlockNode,
   type Note,
   type NoteRepo,
 } from "@/entities/note";
-import { useAutoSave } from "@/features/note/autosave";
+import { buildSavePayload, useAutoSave } from "@/features/note/autosave";
 import { insertVerse } from "@/features/scripture/insert";
 import { showFeedback } from "@/shared/lib";
 
@@ -53,6 +53,8 @@ export function useNoteDraft({
   const [location, setLocation] = useState<string | null>(null);
   const [scripture, setScripture] = useState<string | null>(null);
   const [body, setBodyState] = useState<BlockNode[]>(EMPTY_BODY);
+  const [revision, reload] = useReducer((n: number) => n + 1, 0);
+  const lastSaved = useRef<string | symbol>("");
   const [status, setStatus] = useState<NoteDraftStatus>("idle");
   // status가 어느 id의 것인지 — id를 바꾸는 순간 옛 노트의 저장이 새 id로 가면 안 된다.
   const [loadedId, setLoadedId] = useState<string | null>(null);
@@ -89,7 +91,9 @@ export function useNoteDraft({
         setPreacher(note.preacher);
         setLocation(note.location);
         setScripture(note.scripture);
-        setBody(note.body.length ? note.body : EMPTY_BODY());
+        const initialBody = note.body.length ? note.body : EMPTY_BODY();
+        setBody(initialBody);
+        lastSaved.current = JSON.stringify(buildSavePayload({ ...note, body: initialBody }));
         setStatus("loaded");
       } else {
         setStatus("missing");
@@ -104,12 +108,19 @@ export function useNoteDraft({
     return () => {
       cancelled = true;
     };
-  }, [repo, noteId, setBody]);
+  }, [repo, noteId, revision, setBody]);
 
   const save = useCallback(
     async (patch: NoteDraftPatch) => {
       if (!noteId) return;
+      // 열람과 전환만으로 수정일 순서가 바뀌지 않게 한다.
+      const value = JSON.stringify(patch);
+      if (lastSaved.current === value) return;
+      // 이전 저장이 늦게 끝나도 새로 연 노트의 비교 기준을 바꾸지 않는다.
+      const pending = Symbol();
+      lastSaved.current = pending;
       await repo.update(noteId, patch);
+      if (lastSaved.current === pending) lastSaved.current = value;
       setSaveErr(null);
       onSaved?.(noteId, patch);
     },
@@ -170,6 +181,7 @@ export function useNoteDraft({
 
   return {
     status,
+    reload,
     title,
     sermonDate,
     preacher,

@@ -1,46 +1,54 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import type { NoteRepo, NoteSearchHit } from "@/entities/note";
+import { useEffect, useMemo, useState } from "react";
+import {
+  groupNotesByDay,
+  type Note,
+  type NoteListOptions,
+  type NoteRepo,
+  type NoteSearchHit,
+} from "@/entities/note";
 
 const DEBOUNCE_MS = 200;
+type ListItem = Note & Partial<Pick<NoteSearchHit, "excerpt">>;
 
-/**
- * 폰 목록과 태블릿 사이드바가 함께 쓰는 FTS 검색(RULE-SEARCH-001). 비어 있으면
- * `null`(검색 중 아님), 검색 중이면 결과 배열. `revision`(화면이 든 노트 목록)의
- * 참조가 바뀌면 — 저장·삭제·복원·가져오기 — 같은 질의를 다시 돈다.
- */
-export function useNoteSearch(
-  repo: NoteRepo,
-  query: string,
-  revision: unknown,
-): {
-  results: NoteSearchHit[] | null;
-  /** 목록에서 지운 노트를 검색 결과에서도 빼는 데 쓴다. */
-  setResults: Dispatch<SetStateAction<NoteSearchHit[] | null>>;
-} {
-  const [results, setResults] = useState<NoteSearchHit[] | null>(null);
+export function useNoteSearch(repo: NoteRepo, notes: readonly Note[]) {
+  const [query, setQuery] = useState("");
+  const [options, setOptions] = useState<NoteListOptions>({});
+  const [results, setResults] = useState<ListItem[] | null>(null);
+  const { sortBy = "createdAt", preacher } = options;
+  const q = query.trim();
 
+  // notes가 바뀌면 저장·삭제·복원·가져오기 뒤의 전체 DB에서 다시 찾는다.
   useEffect(() => {
-    const q = query.trim();
-    if (!q) {
+    if (!q && !preacher && sortBy === "createdAt") {
       setResults(null);
       return;
     }
-    // 늦게 도착한 앞 질의의 결과가 지금 결과를 덮지 않게 한다.
     let cancelled = false;
-    const t = setTimeout(async () => {
+    async function load() {
       try {
-        const hits = await repo.searchNotes(q);
-        if (!cancelled) setResults(hits);
+        const rows = q
+          ? await repo.searchNotes(q, options)
+          : await repo.listRecent({ ...options, limit: 200 });
+        if (!cancelled) setResults(rows);
       } catch (e) {
         console.warn("search failed", e);
         if (!cancelled) setResults([]);
       }
-    }, DEBOUNCE_MS);
+    }
+    const timer = q ? setTimeout(load, DEBOUNCE_MS) : undefined;
+    if (!q) void load();
     return () => {
       cancelled = true;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
-  }, [repo, query, revision]);
+  }, [repo, q, notes, options, preacher, sortBy]);
 
-  return { results, setResults };
+  // 태블릿의 편집용 캐시에는 200건 밖의 현재 노트가 하나 더 있을 수 있다.
+  const data = useMemo(() => results ?? notes.slice(0, 200), [results, notes]);
+  return {
+    query, setQuery, options, setOptions, sortBy, setResults,
+    isFiltered: Boolean(q || preacher),
+    count: data.length,
+    groups: useMemo(() => groupNotesByDay<ListItem>(data, sortBy), [data, sortBy]),
+  };
 }
