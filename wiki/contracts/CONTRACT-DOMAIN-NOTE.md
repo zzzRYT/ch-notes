@@ -22,8 +22,8 @@ type Note = {
   id: string;                 // RULE-NOTE-003 (ULID 아님)
   title: string | null;       // 설교 제목
   body: BlockNode[];          // DB에는 body_json TEXT로 직렬화
-  createdAt: number;          // epoch ms — 목록 정렬·그룹핑 기준
-  updatedAt: number;          // epoch ms — update마다 자동 갱신
+  createdAt: number;          // epoch ms — 목록 기본 정렬·그룹핑 기준
+  updatedAt: number;          // epoch ms — update마다 자동 갱신, 수정일 정렬·그룹핑 기준
   citedRefs: string[];        // body에서 파생, 저장 시 재계산 (RULE-EDIT-009)
   sermonDate: string | null;  // "YYYY-MM-DD"
   preacher: string | null;

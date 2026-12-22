@@ -2,6 +2,7 @@ import type { DbAdapter } from "@/shared/lib";
 import type { BlockNode, Note } from "../model/types";
 import type {
   NoteInput,
+  NoteListOptions,
   NotePatch,
   NoteRefSummary,
   NoteRepo,
@@ -125,6 +126,51 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
     }
   };
 
+  // 저장된 이름은 그대로 두고, 같은 이름의 원문 표기를 묶어 SQL에서 비교한다.
+  const preacherGroups = async () => {
+    const rows = await db.getAllAsync<{ preacher: string; count: number }>(
+      `SELECT preacher, COUNT(*) AS count FROM notes WHERE preacher IS NOT NULL
+       GROUP BY preacher ORDER BY MAX(created_at) DESC, preacher`,
+    );
+    const groups = new Map<string, { count: number; variants: string[] }>();
+    for (const { preacher, count } of rows) {
+      const name = preacher.trim().replace(/\s+/g, " ");
+      if (!name) continue;
+      const group = groups.get(name) ?? { count: 0, variants: [] };
+      group.count += count;
+      group.variants.push(preacher);
+      groups.set(name, group);
+    }
+    return groups;
+  };
+
+  const listRows = async (
+    { sortBy, preacher }: NoteListOptions,
+    limit: number,
+    terms?: string[],
+  ): Promise<Row[]> => {
+    const conditions: string[] = [];
+    const params: string[] = [];
+    if (terms) {
+      conditions.push("notes_fts MATCH ?");
+      params.push(toFtsQuery(terms));
+    }
+    if (preacher) {
+      const group = (await preacherGroups()).get(preacher);
+      if (!group) return [];
+      conditions.push(`n.preacher IN (${group.variants.map(() => "?").join(",")})`);
+      params.push(...group.variants);
+    }
+    const order = sortBy === "updatedAt" ? "n.updated_at" : "n.created_at";
+    return db.getAllAsync<Row>(
+      `SELECT n.* FROM notes n
+       ${terms ? "JOIN notes_fts f ON f.id = n.id" : ""}
+       ${conditions.length ? "WHERE " + conditions.join(" AND ") : ""}
+       ORDER BY ${order} DESC, n.rowid DESC LIMIT ?`,
+      [...params, limit],
+    );
+  };
+
   return {
     async create(input: NoteInput): Promise<string> {
       const id = input.id ?? makeId();
@@ -180,25 +226,13 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
 
     findById,
 
-    async listRecent(opts: { limit: number }): Promise<Note[]> {
-      const rows = await db.getAllAsync<Row>(
-        `SELECT * FROM notes ORDER BY created_at DESC LIMIT ?`,
-        [opts.limit],
-      );
+    async listRecent(opts): Promise<Note[]> {
+      const rows = await listRows(opts, opts.limit);
       return rows.map(rowToNote);
     },
 
     async listPreacherNames(): Promise<string[]> {
-      const rows = await db.getAllAsync<{ preacher: string }>(
-        `SELECT preacher FROM notes WHERE preacher IS NOT NULL
-         GROUP BY preacher ORDER BY MAX(created_at) DESC, preacher`,
-      );
-      const names = new Set<string>();
-      for (const { preacher } of rows) {
-        const name = preacher.trim().replace(/\s+/g, " ");
-        if (name) names.add(name);
-      }
-      return [...names];
+      return [...(await preacherGroups()).keys()];
     },
 
     async listCitingNotes({ book, chapter, verse }) {
@@ -260,16 +294,14 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
       }));
     },
 
-    async searchNotes(query: string): Promise<NoteSearchHit[]> {
+    async listPreacherCounts() {
+      return Array.from(await preacherGroups(), ([name, { count }]) => ({ name, count }));
+    },
+
+    async searchNotes(query, options = {}): Promise<NoteSearchHit[]> {
       const terms = searchTerms(query);
       if (terms.length === 0) return [];
-      const rows = await db.getAllAsync<Row>(
-        `SELECT n.* FROM notes n
-         JOIN notes_fts f ON f.id = n.id
-         WHERE notes_fts MATCH ?
-         ORDER BY n.created_at DESC LIMIT 200`,
-        [toFtsQuery(terms)],
-      );
+      const rows = await listRows(options, 200, terms);
       return rows.map((r) => {
         const note = rowToNote(r);
         return { ...note, excerpt: bodyExcerpt(note.body, terms) };

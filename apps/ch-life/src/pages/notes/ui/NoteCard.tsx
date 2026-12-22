@@ -1,11 +1,12 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
-import type { Note } from "@/entities/note";
+import type { Note, NoteSort } from "@/entities/note";
 import { SwipeToDelete, useTheme } from "@/shared/ui";
 import { formatNoteCard } from "../lib/format-card";
 
 type Props = {
   note: Note;
+  sortBy: NoteSort;
   /** 검색 결과에서 본문이 일치한 자리 주변 글. */
   excerpt?: string | null;
   onPress: () => void;
@@ -18,6 +19,7 @@ type Props = {
 
 export function NoteCard({
   note,
+  sortBy,
   excerpt,
   onPress,
   isFirst,
@@ -28,7 +30,7 @@ export function NoteCard({
 }: Props) {
   const { density } = useTheme();
   const compact = density === "compact";
-  const { title, timeLabel, preacher, scripture } = formatNoteCard(note);
+  const { title, timeLabel, preacher, scripture } = formatNoteCard(note, sortBy);
   const hasSub = !!(preacher || scripture);
   const a11yLabel = [timeLabel, title, preacher, scripture, excerpt]
     .filter(Boolean)

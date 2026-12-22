@@ -32,7 +32,8 @@
 | [ADR-0030](ADR-0030-note-body-index.md) | 본문도 색인하고, 빈 `body_text`를 "아직 색인 안 됨"으로 읽는다 | 검색 범위·FTS 트리거·재색인을 바꿀 때 | 기록됨 |
 | [ADR-0005](ADR-0005-idempotent-migration.md) | 버전 없는 멱등 마이그레이션 | `notes`에 컬럼을 추가할 때 | 기록됨 (이유 미기록) |
 | [ADR-0006](ADR-0006-duplicated-schema.md) | 스키마 DDL 이중 기록을 감수한다 | `schema.sql` / `NOTE_SCHEMA_SQL` 중 하나만 고치려 할 때 | **확인필요** |
-| [ADR-0008](ADR-0008-created-at-ordering.md) | 정렬 기준은 `updated_at`이 아니라 `created_at` | 목록·그룹핑·검색 정렬을 바꿀 때 | **확인필요** |
+| [ADR-0008](ADR-0008-created-at-ordering.md) | 작성일 정렬로 전환 (ADR-0031이 대체) | 작성일 기본값의 배경을 찾을 때 | **확인필요** |
+| [ADR-0031](ADR-0031-note-list-options.md) | 작성일·수정일 정렬과 설교자 필터 | 목록·그룹핑·검색 정렬을 바꿀 때 | 기록됨 |
 | [ADR-0004](ADR-0004-settings-file.md) | 설정은 MMKV가 아니라 `settings.json` | 설정 저장 방식·파싱 엄격도 | **확인필요** |
 | [ADR-0009](ADR-0009-bible-source.md) | 성경 본문은 Open Bible 한국어판 (CC BY-SA 4.0) | 성경 데이터·라이선스 화면·`(KRV)` 표식 | **확인필요** |
 | [ADR-0010](ADR-0010-variation-theming.md) | 라이트/다크가 아니라 4가지 변형 | 팔레트, OS 다크모드 추종 | 기록됨 |

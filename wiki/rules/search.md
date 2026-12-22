@@ -75,20 +75,20 @@ confidence: 코드추론
 id: RULE-SEARCH-004
 policy: POL-NOTE-003
 requirement: SHOULD
-statement: 검색창 입력이 멈춘 뒤 200ms에 질의하고, 입력이 비면 즉시 전체 목록으로 되돌아간다. 결과가 없으면 "검색 결과 없음"을 보여준다.
+statement: 검색창 입력이 멈춘 뒤 200ms에 질의하고, 입력이 비면 설교자와 정렬을 유지한 목록으로 되돌아간다. 결과가 없으면 "검색 결과 없음"을 보여준다.
 implemented_by:
   - apps/ch-life/src/features/note/search/model/useNoteSearch.ts
   - apps/ch-life/src/pages/notes/ui/NotesPage.tsx
   - apps/ch-life/src/pages/notes/ui/NoteListSidebar.tsx
 verified_by:
   - test: apps/ch-life/src/pages/notes/ui/__tests__/note-search.test.tsx#늦게 끝난 앞 질의가 지운 검색창에 결과를 되살리지 않는다
-  - manual: 검색어 입력 시 결과 갱신, 지우면 전체 목록 복귀
+  - manual: 검색어 입력 시 결과 갱신, 지우면 선택한 목록 복귀
 confidence: 코드추론
 ```
 
 질의 실패는 삼키고 빈 결과로 처리한다(콘솔 경고만). 화면이 든 노트 목록이 바뀌면(저장·삭제·복원·가져오기, 폰은 화면 복귀) 같은 질의를 다시 돌린다. 앞 질의가 늦게 끝나도 지금 결과를 덮지 않는다.
 
-태블릿에서 최근 200건 밖의 노트를 검색으로 열면 그 노트를 목록에도 싣는다. 목록에서 빠지면 선택이 풀리면서 대기 중인 자동저장이 취소되기 때문이다.
+태블릿은 200건 밖의 현재 노트도 편집용으로 따로 보관한다. 검색·필터·정렬로 화면에서 사라져도 편집 대상과 대기 중인 자동저장은 유지된다. 다른 노트를 선택하기 전에는 [마지막 입력을 저장한다](editor-insert.md#rule-edit-018--화면을-떠나기-전에-마지막-입력까지-저장하고-실패하면-남는다).
 
 ## RULE-SEARCH-005 · 인용 참조 문자열은 정규화되지 않는다
 
@@ -114,36 +114,34 @@ confidence: 코드추론
 
 해결하려면 저장 시점에 `formatRef`로 정규화하거나 코드 형태를 함께 색인해야 한다. 지금은 하지 않는다([`drift.md`](../drift.md) B절).
 
-## RULE-SEARCH-006 · 결과는 created_at 내림차순
+## RULE-SEARCH-006 · 검색 결과에도 목록 옵션을 적용한다
 
 ```yaml
 id: RULE-SEARCH-006
 policy: POL-NOTE-003
 requirement: MUST
-statement: 검색 결과는 created_at 내림차순으로 정렬된다.
+statement: 검색어와 설교자 조건을 모두 만족하는 노트를 작성일(기본) 또는 수정일 최신순으로 보여 준다. 설교자 이름은 FTS 검색 대상에 추가하지 않는다.
 implemented_by:
-  - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (searchNotes)
+  - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (listRows · searchNotes)
+  - apps/ch-life/src/features/note/search/model/useNoteSearch.ts
 verified_by:
-  - test: apps/ch-life/src/entities/note/api/__tests__/note-repo-search.test.ts#최신 updated_at 우선
+  - test: apps/ch-life/src/entities/note/api/__tests__/note-repo-search.test.ts#전체 노트에 설교자와 검색 및 정렬을 적용한 뒤 200건을 자른다
+  - test: apps/ch-life/src/pages/notes/ui/__tests__/note-search.test.tsx#설교자와 수정일을 검색에 함께 적용하고 전체로 해제한다
 confidence: 코드추론
 ```
-
-정렬 축은 목록·그룹핑과 같은 `created_at`이다([`ADR-0008`](../decisions/ADR-0008-created-at-ordering.md)).
-
-⚠️ **이 규칙의 증거 테스트는 이름이 틀렸다.** `"최신 updated_at 우선"`은 노트를 만들기만 하고 수정하지 않으므로 실제로는 `created_at` 정렬을 확인한다. 이름을 믿고 "updated_at 정렬이 보장된다"고 읽으면 안 된다([`drift.md` C2](../drift.md)).
 
 ## RULE-SEARCH-007 · 결과는 200건에서 잘린다
 
 ```yaml
 id: RULE-SEARCH-007
 policy: POL-NOTE-003
-statement: 검색 결과는 최대 200건까지만 반환된다. 그 뒤는 조용히 잘린다.
+statement: 전체 로컬 노트에 검색·설교자 조건과 정렬을 적용한 뒤 최대 200건만 반환한다. 추가 페이지는 없다.
 implemented_by:
-  - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (searchNotes — LIMIT 200)
+  - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (listRows · searchNotes)
+verified_by:
+  - test: apps/ch-life/src/entities/note/api/__tests__/note-repo-search.test.ts#전체 노트에 설교자와 검색 및 정렬을 적용한 뒤 200건을 자른다
 confidence: 코드추론
 ```
-
-`requirement`를 붙이지 않는다. 이 상한에는 **증거도 의도의 기록도 없다** — 201번째 노트가 잘리는지 확인하는 테스트가 없고, 사용자에게 "더 있음"을 알리는 UI도 없다. 지금 그렇게 동작한다는 서술일 뿐이다.
 
 ## RULE-SEARCH-008 · 본문 색인은 노트를 따라가고, 빈 색인은 다음 실행이 채운다
 

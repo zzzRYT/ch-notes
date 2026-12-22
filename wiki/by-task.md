@@ -121,7 +121,6 @@
 **함정**
 - ⚠️ **테스트가 검증하는 DDL이 프로덕션이 실행하는 DDL이 아니다**(B1·C1). `migrations.test.ts`는 `schema.sql`만 읽는다.
 - `update`는 read-then-merge — `null`=비움, `undefined`=유지. 공통 헬퍼가 없어 새 필드마다 반복 구현해야 한다.
-- `"최신 updated_at 우선"` 테스트는 실제로 `created_at`을 검증한다(C2).
 - `repo.delete`는 스냅샷을 반환하고 `repo.restore`가 그것을 되돌린다. **`restore`는 id·`created_at`을 보존**하므로 `create`의 발급 규칙 밖이다 — 컬럼을 더하면 `restore`의 INSERT 목록도 함께 고친다(RULE-NOTE-007).
 - 왜 버전 테이블을 안 뒀는지는 기록이 없다(E11).
 
@@ -129,10 +128,10 @@
 
 ## 4. 검색
 
-**먼저 읽는다** — POL-NOTE-003 · RULE-SEARCH-001 · RULE-SEARCH-008 · RULE-SEARCH-003 · RULE-SEARCH-005 · RULE-SEARCH-002 · RULE-SEARCH-006 · RULE-SEARCH-007 · RULE-SEARCH-009 · [ADR-0030](decisions/ADR-0030-note-body-index.md) · [ADR-0008](decisions/ADR-0008-created-at-ordering.md)
+**먼저 읽는다** — POL-NOTE-003 · RULE-SEARCH-001 · RULE-SEARCH-008 · RULE-SEARCH-003 · RULE-SEARCH-005 · RULE-SEARCH-002 · RULE-SEARCH-006 · RULE-SEARCH-007 · RULE-SEARCH-009 · RULE-NOTE-004 · RULE-NOTE-008 · [ADR-0031](decisions/ADR-0031-note-list-options.md) · [ADR-0030](decisions/ADR-0030-note-body-index.md) · [ADR-0008](decisions/ADR-0008-created-at-ordering.md)
 
-**코드** `src/entities/note/api/sqlite-note-repo.ts`(`searchNotes`·`indexBody`) · `src/entities/note/lib/body-text.ts`(평문·미리보기) · `src/entities/note/api/migrate.ts`(`reindexNoteBodies`) · `src/entities/note/api/schema.sql`(FTS 트리거) · `src/features/note/search/model/useNoteSearch.ts` · `src/pages/notes/ui/NotesPage.tsx`(폰) · `src/pages/notes/ui/NoteListSidebar.tsx`(태블릿)
-**테스트** `src/entities/note/api/__tests__/{note-repo-search,body-search}.test.ts` · `src/features/note/import/model/__tests__/import-note.test.ts` · `src/pages/notes/ui/__tests__/note-search.test.tsx` (8/9)
+**코드** `src/entities/note/api/sqlite-note-repo.ts`(`searchNotes`·`indexBody`) · `src/entities/note/lib/body-text.ts`(평문·미리보기) · `src/entities/note/api/migrate.ts`(`reindexNoteBodies`) · `src/entities/note/api/schema.sql`(FTS 트리거) · `src/features/note/search/model/useNoteSearch.ts` · `src/pages/notes/ui/NoteListOptions.tsx`(공용) · `src/pages/notes/ui/NotesPage.tsx`(폰) · `src/pages/notes/ui/{TabletWorkspace,NoteListSidebar}.tsx`(태블릿)
+**테스트** `src/entities/note/api/__tests__/{note-repo-search,body-search}.test.ts` · `src/features/note/import/model/__tests__/import-note.test.ts` · `src/pages/notes/ui/__tests__/note-search.test.tsx` (9/9)
 
 **같은 변경에서 함께 고친다**
 1. FTS 트리거는 `src/entities/note/api/schema.sql`과 `src/entities/note/api/sqlite-note-repo.ts`(`NOTE_SCHEMA_SQL`) 양쪽에. 트리거 이름은 바꾸지 않는다([CONTRACT-DB-NOTES](contracts/CONTRACT-DB-NOTES.md)).
@@ -143,8 +142,7 @@
 **함정**
 - 접두 `*`는 마지막 토큰에만 붙는다 — `주일 설교`에서 `주일`은 정확히 일치해야 한다.
 - 같은 절이라도 삽입 경로에 따라 저장된 문자열이 달라 검색 결과가 갈린다(B4).
-- 200건 상한에는 증거도 의도 기록도 없다.
-- 검색은 최근 200건 밖의 노트도 연다. 태블릿 목록은 200건만 들고 있다(RULE-SEARCH-004).
+- 설교자 편수는 전체에서 세고 검색·필터·정렬 뒤에 200건을 자른다. 태블릿에서 현재 노트가 결과에 없어도 선택과 자동저장을 유지한다(RULE-SEARCH-004).
 
 ---
 
