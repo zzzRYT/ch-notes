@@ -1,7 +1,7 @@
 import type { AudioAt, BlockNode, InlineMark, QuoteBlockNode } from "@/entities/note";
 
 // WebView 에디터(TipTap)의 문서 JSON ↔ 저장 모델 BlockNode[].
-// 저장 형식은 그대로다 — 인라인 강조는 텍스트 안의 `**`·`_`·`++`(RULE-EDIT-010).
+// 저장 형식은 그대로다 — 인라인 강조는 텍스트 안의 `**`·`_`·`++`, 형광펜은 U+2062…U+2064(RULE-EDIT-010).
 export type PMMark = { type: string };
 export type PMNode = {
   type: string;
@@ -20,6 +20,10 @@ const WRAP_ORDER: readonly InlineMark[] = ["underline", "bold", "italic"];
 // 긴 구분자 먼저 — `**`를 기울임 두 개로 읽지 않는다.
 const SCAN_ORDER: readonly InlineMark[] = ["bold", "underline", "italic"];
 
+// 보이지 않는 글자라 짝을 따지지 않고 켜고 끈다(inline-marks.ts의 stripInlineMarks와 같은 값).
+const HIGHLIGHT_OPEN = "\u2062";
+const HIGHLIGHT_CLOSE = "\u2064";
+
 function isMark(t: string): t is InlineMark {
   return t === "bold" || t === "italic" || t === "underline";
 }
@@ -30,10 +34,15 @@ export function inlineToMarkdown(content: PMNode[] | undefined): string {
     if (node.type === "hardBreak") out += "\n";
     else if (node.type === "text" && node.text) {
       const marks = new Set((node.marks ?? []).map((m) => m.type).filter(isMark));
-      out += WRAP_ORDER.reduceRight(
+      // 붙여넣은 글에 섞인 같은 글자는 형광펜으로 오해하지 않게 뺀다.
+      const text = node.text.replace(/[\u2062\u2064]/g, "");
+      if (!text) continue;
+      const wrapped = WRAP_ORDER.reduceRight(
         (s, m) => (marks.has(m) ? DELIM[m] + s + DELIM[m] : s),
-        node.text,
+        text,
       );
+      const highlighted = node.marks?.some((m) => m.type === "highlight");
+      out += highlighted ? HIGHLIGHT_OPEN + wrapped + HIGHLIGHT_CLOSE : wrapped;
     }
   }
   return out;
@@ -44,9 +53,11 @@ export function markdownToInline(text: string): PMNode[] {
   const nodes: PMNode[] = [];
   const active = new Set<InlineMark>();
   let buf = "";
+  let highlighted = false;
   const flush = () => {
     if (!buf) return;
-    const marks = WRAP_ORDER.filter((m) => active.has(m)).map((type) => ({ type }));
+    const marks: PMMark[] = WRAP_ORDER.filter((m) => active.has(m)).map((type) => ({ type }));
+    if (highlighted) marks.push({ type: "highlight" });
     nodes.push(marks.length ? { type: "text", text: buf, marks } : { type: "text", text: buf });
     buf = "";
   };
@@ -55,6 +66,12 @@ export function markdownToInline(text: string): PMNode[] {
     if (text[i] === "\n") {
       flush();
       nodes.push({ type: "hardBreak" });
+      i += 1;
+      continue;
+    }
+    if (text[i] === HIGHLIGHT_OPEN || text[i] === HIGHLIGHT_CLOSE) {
+      flush();
+      highlighted = text[i] === HIGHLIGHT_OPEN;
       i += 1;
       continue;
     }

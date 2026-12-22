@@ -4,6 +4,9 @@ import type { InlineMark } from "../model/types";
 //   bold      → **text**
 //   italic    → _text_
 //   underline → ++text++
+//   highlight → U+2062 text U+2064 (키보드로 칠 수 없는 보이지 않는 글자 — `==` 같은
+//               사용자 글과 겹치지 않고, 모르는 번들·앱에서도 글자만 그대로 보인다)
+const HIGHLIGHT = /[\u2062\u2064]/g;
 const BOLD = "**";
 const UNDERLINE = "++";
 const ITALIC = "_";
@@ -25,6 +28,7 @@ const DELIMITERS: readonly [string, InlineMark][] = [
 // (and any plain-text scan) where the markdown markers add no signal.
 export function stripInlineMarks(text: string): string {
   return text
+    .replace(HIGHLIGHT, "")
     .split(BOLD)
     .join("")
     .split(UNDERLINE)

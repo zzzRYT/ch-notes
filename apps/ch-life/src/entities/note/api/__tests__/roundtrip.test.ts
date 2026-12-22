@@ -2,6 +2,8 @@ import { parseRef } from "@/entities/scripture";
 import { noteToMarkdown } from "../markdown-serialize";
 import { markdownToNote } from "../markdown-parse";
 import type { Note } from "../../model/types";
+import { noteBodyText } from "../../lib/body-text";
+import { notePreview } from "../../lib/group-notes";
 import { LEGACY_CITATION_EDITION_ID } from "../../model/citation";
 
 const note: Note = {
@@ -107,5 +109,23 @@ describe("markdown roundtrip", () => {
       ref: "창 1:1",
       editionId: LEGACY_CITATION_EDITION_ID,
     });
+  });
+});
+
+describe("형광펜 마크다운 왕복", () => {
+  const H = (s: string) => `\u2062${s}\u2064`;
+
+  it("내보내고 가져와도 구분자가 남고, 평문·미리보기에는 보이지 않는다", () => {
+    const body: Note["body"] = [
+      { type: "heading", level: 2, text: H("제목") },
+      { type: "paragraph", text: `${H("# 은혜")} == 평강` },
+      { type: "bullet", text: H("하나") },
+      { type: "todo", checked: true, text: H("기도") },
+      { type: "blockquote", text: `${H("첫")}\n둘` },
+    ];
+    const back = markdownToNote(noteToMarkdown({ ...note, body }), { resolveRef: parseRef });
+    expect(back!.body).toEqual(body);
+    expect(noteBodyText(body)).toBe("제목\n# 은혜 == 평강\n하나\n기도\n첫\n둘");
+    expect(notePreview({ ...note, body: [body[1]!] })).toBe("# 은혜 == 평강");
   });
 });

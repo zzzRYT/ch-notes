@@ -4,6 +4,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Highlighter,
   Italic,
   List,
   ListTodo,
@@ -36,6 +37,8 @@ export const TOOLBAR_ITEMS: ToolbarItem[] = [
   { label: "굵게", Icon: Bold, press: (e) => e.toggleBold(), enabled: (s) => s.canToggleBold, active: (s) => s.isBoldActive },
   { label: "기울임", Icon: Italic, press: (e) => e.toggleItalic(), enabled: (s) => s.canToggleItalic, active: (s) => s.isItalicActive },
   { label: "밑줄", Icon: Underline, press: (e) => e.toggleUnderline(), enabled: (s) => s.canToggleUnderline, active: (s) => s.isUnderlineActive },
+  // 색은 하나라 인자는 쓰이지 않는다(editor-bridges.ts).
+  { label: "형광펜", Icon: Highlighter, press: (e) => e.toggleHighlight(""), enabled: (s) => s.canToggleHighlight, active: (s) => s.isHighlightActive },
   heading(1, Heading1),
   heading(2, Heading2),
   heading(3, Heading3),

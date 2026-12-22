@@ -50,7 +50,7 @@ type BlockNode =        // quote를 뺀 블록은 모두 선택 필드 at?: Audi
   | { type: "quote";      ref: string; verses: CitationVerse[]; status: "loading" | "loaded" | "error"; editionId?: string };
 ```
 
-- `quote`(성경 인용)를 뺀 모든 블록은 `text: string` 하나를 갖는다. 인라인 강조는 그 문자열 안의 경량 마크다운이다([`RULE-EDIT-010`](../rules/editor-insert.md)).
+- `quote`(성경 인용)를 뺀 모든 블록은 `text: string` 하나를 갖는다. 인라인 강조는 그 문자열 안의 경량 마크다운이고, 형광펜은 보이지 않는 `U+2062`…`U+2064` 쌍이다([`RULE-EDIT-010`](../rules/editor-insert.md)). 형광펜은 새 블록 타입이 아니라 글자라, 옛 번들이 열어도 글자가 남는다([`RULE-OTA-009`](../rules/release.md)).
 - `status`의 `loading`/`error`는 **어떤 코드도 생성하지 않는다**([`RULE-EDIT-007`](../rules/editor-insert.md)).
 - `heading`·`bullet`·`todo`·`blockquote`는 키보드 위 툴바([`RULE-EDIT-015`](../rules/editor-insert.md))와 "/" 메뉴, 입력 단축(`# `·`- `·`[] `·`> `)으로 만든다. "/" 메뉴에는 제목 1·2만 있고 3은 툴바·`### `·단축키로 만든다.
 - **이 타입이 담지 못하는 서식은 에디터에도 없다**([`RULE-EDIT-019`](../rules/editor-insert.md)) — 링크·취소선·코드·번호 목록·제목 4–6·들여쓰기. 여기에 타입을 더하면 `editor-bridges.ts`의 스키마, `rich-doc.ts`의 변환, 툴바를 함께 연다.
