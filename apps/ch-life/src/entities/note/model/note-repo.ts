@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { BlockNode, Note } from "./types";
+import type { BlockNode, CitationVerse, Note } from "./types";
 
 export type NoteInput = {
   id?: string;
@@ -46,6 +46,9 @@ export type NoteRepo = {
   listRecent(opts: { limit: number }): Promise<Note[]>;
   /** 전체 노트에서 공백을 정리한 고유 설교자 이름을 최근 작성순으로 반환한다. */
   listPreacherNames(): Promise<string[]>;
+  listCitingNotes(
+    target: Pick<CitationVerse, "book" | "chapter" | "verse">,
+  ): Promise<Pick<Note, "id" | "title" | "createdAt">[]>;
   delete(id: string): Promise<Note | null>;
   restore(note: Note): Promise<void>;
   searchNotes(query: string): Promise<NoteSearchHit[]>;

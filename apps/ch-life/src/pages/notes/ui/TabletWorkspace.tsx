@@ -26,7 +26,10 @@ import { useNoteImport } from "@/features/note/import";
 import { showFeedback } from "@/shared/lib";
 import { useTheme } from "@/shared/ui";
 import {
+  EditorSkeleton,
   NoteEditor,
+  saveBeforeSwitch,
+  type NoteEditorHandle,
   SermonMetaHeader,
   useNoteDraft,
   type NoteDraftPatch,
@@ -58,6 +61,8 @@ export function TabletWorkspace() {
   const [rightOpen, setRightOpen] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const deletingRef = useRef(false);
+  const editorRef = useRef<NoteEditorHandle>(null);
+  const [importRevision, setImportRevision] = useState(0);
   const noteRevision = useNoteDeleteStore((state) => state.noteRevision);
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
@@ -88,6 +93,7 @@ export function TabletWorkspace() {
     noteId: selectedId,
     enabled: deletingId !== selectedId,
     onSaved: handleSaved,
+    importRevision,
     saveErrorMessage: "저장 실패",
   });
   const {
@@ -116,7 +122,8 @@ export function TabletWorkspace() {
         if (restoredId && list.some((note) => note.id === restoredId)) {
           return restoredId;
         }
-        if (current && list.some((note) => note.id === current)) return current;
+        // 성경에서 연 노트는 최근 200건 밖일 수 있다. 현재 노트 삭제는 handleDelete가 처리한다.
+        if (current) return current;
         return list[0]?.id ?? null;
       });
     })().catch((e) => console.warn("workspace load failed", e));
@@ -177,15 +184,23 @@ export function TabletWorkspace() {
   }, [repo]);
 
   const handleImport = useCallback(async () => {
+    // 가져오기가 현재 노트를 덮어쓸 수 있어, 먼저 저장하고 성공하면 DB에서 다시 읽는다.
+    try {
+      await saveBeforeSwitch(draft, editorRef);
+    } catch {
+      setSaveErr("저장하지 못해 가져오기를 중단했습니다. 다시 시도해 주세요.");
+      return;
+    }
     const { summary, message } = await runImport();
     if (summary && summary.imported > 0) {
       setNotes(await loadNotes(selectedIdRef.current));
+      setImportRevision((r) => r + 1);
     }
     const acted = summary
       ? summary.imported > 0 || summary.skipped > 0
       : Boolean(message);
     if (acted) Alert.alert("가져오기", message);
-  }, [loadNotes, runImport]);
+  }, [loadNotes, runImport, draft, setSaveErr]);
 
   const handleExport = useCallback(async () => {
     if (!selectedId) return;
@@ -208,7 +223,7 @@ export function TabletWorkspace() {
   const breadcrumbDay = activeNote ? dayLabel(activeNote.createdAt) : "";
   const breadcrumbTitle = activeNote
     ? noteTitleOrFallback(activeNote)
-    : "노트 선택";
+    : selectedId ? title?.trim() || "제목 없는 노트" : "노트 선택";
 
   const citedRefs = useMemo(() => extractCitedRefs(body), [body]);
 
@@ -311,8 +326,14 @@ export function TabletWorkspace() {
             <Text className="text-err-text">{saveErr}</Text>
           </View>
         )}
-        {selectedId ? (
+        {selectedId && draft.status === "missing" ? (
+          <Text accessibilityRole="alert" className="p-4 text-err-text">노트를 불러오지 못했습니다.</Text>
+        ) : selectedId && draft.status === "loading" ? (
+          <EditorSkeleton withMeta />
+        ) : selectedId ? (
           <NoteEditor
+            key={selectedId}
+            ref={editorRef}
             body={body}
             onChangeBody={draft.setBody}
             header={
@@ -354,6 +375,13 @@ export function TabletWorkspace() {
           <BiblePanel
             citedRefs={citedRefs}
             onInsert={insertRef}
+            notesRevision={draft.saveRevision + importRevision}
+            onOpenNote={async (id) => {
+              if (id === selectedId) return;
+              if (deletingRef.current) throw new Error("Deleting note");
+              await saveBeforeSwitch(draft, editorRef);
+              handleSelect(id);
+            }}
             onCollapse={() => setRightOpen(false)}
           />
         </View>

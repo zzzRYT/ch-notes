@@ -136,7 +136,9 @@ describe("note-repo", () => {
     const repo = setup();
     const id = await repo.create({ title: "원본", body: [], citedRefs: [] });
     const note = await repo.findById(id);
-    await expect(repo.restore(note!)).rejects.toThrow();
+    await expect(repo.restore(note!)).rejects.toMatchObject({
+      code: "SQLITE_CONSTRAINT_PRIMARYKEY",
+    });
     expect((await repo.findById(id))?.title).toBe("원본");
   });
 
@@ -295,5 +297,51 @@ describe("note-repo listRefSummaries", () => {
     expect(await repo.listRefSummaries()).toEqual([]);
     if (snapshot) await repo.restore(snapshot);
     expect((await repo.listRefSummaries()).map((n) => n.id)).toEqual([id]);
+  });
+});
+
+describe("note-repo listCitingNotes", () => {
+  const target = { book: "Jhn", chapter: 3, verse: 16 };
+  const imported = (ref: string, text: string) =>
+    markdownToNote(`> **${ref}** (KRV)\n> ${text}`, { resolveRef: parseRef })!;
+
+  it("대표 본문, 인용 문자열, 다른 책·장·절은 제외한다", async () => {
+    const repo = setup();
+    await repo.create({
+      scripture: "요한복음 3:16",
+      citedRefs: ["요 3:16"],
+      body: [
+        { type: "paragraph", text: "요한복음 3:16" },
+        ...imported("요 3:16", "").body,
+        ...imported("창 3:16", "다른 책").body,
+        ...imported("요 4:16", "다른 장").body,
+        ...imported("요 3:15", "다른 절").body,
+      ],
+    });
+    expect(await repo.listCitingNotes(target)).toEqual([]);
+  });
+
+  it("200건 밖 범위·중복 인용과 다른 표기를 찾고 가져오기·수정·삭제·복원을 반영한다", async () => {
+    const repo = setup();
+    const range = imported("John 3:15-17", "앞\n> 가운데\n> 뒤");
+    const id = await repo.create({
+      title: "오래된 노트",
+      body: [...range.body, ...range.body],
+      citedRefs: [],
+    });
+    for (let i = 0; i < 200; i++) await repo.create({ body: [], citedRefs: [] });
+    expect(await repo.listCitingNotes(target)).toEqual([
+      { id, title: "오래된 노트", createdAt: expect.any(Number) },
+    ]);
+    const other = await repo.create(imported("요 3:16", "한 절"));
+    const ids = async () => (await repo.listCitingNotes(target)).map((n) => n.id);
+    expect(await ids()).toEqual([other, id]);
+    await repo.update(id, { body: [] });
+    expect(await ids()).toEqual([other]);
+    const deleted = await repo.delete(other);
+    expect(await ids()).toEqual([]);
+    await repo.restore(deleted!);
+    await repo.update(id, { body: imported("요한복음 3:16", "덮어쓰기").body });
+    expect(await ids()).toEqual([other, id]);
   });
 });

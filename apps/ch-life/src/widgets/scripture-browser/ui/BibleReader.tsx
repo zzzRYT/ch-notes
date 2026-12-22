@@ -6,18 +6,22 @@ import {
   type BookCode,
   type BookMeta,
   type Testament,
+  type Verse,
 } from "@/entities/scripture";
+import { VerseNotes, type VerseNoteActions } from "./VerseNotes";
 import { ChapterGrid } from "./ChapterGrid";
 import { VerseList, type InsertMode } from "./VerseList";
 import { resolveBrowserQuery } from "../lib/browser-search";
 import { levelFromRef } from "../lib/level-from-ref";
 
 export type BrowserLevel =
+  | { kind: "notes"; target: Verse }
   | { kind: "books" }
   | { kind: "chapters"; book: BookCode }
   | { kind: "verses"; book: BookCode; chapter: number };
 
-type Props = {
+type Props = VerseNoteActions & {
+  initialVerse?: Verse;
   /** Omitted in read-only mode (`insertMode="none"`). */
   onInsertVerse?: (ref: string) => void;
   insertMode?: InsertMode;
@@ -27,6 +31,9 @@ type Props = {
 };
 
 export function BibleReader({
+  initialVerse,
+  onOpenNote,
+  notesRevision,
   onInsertVerse,
   insertMode,
   initialRef,
@@ -34,11 +41,11 @@ export function BibleReader({
   onTitleChange,
 }: Props) {
   const [level, setLevel] = useState<BrowserLevel>(() =>
-    levelFromRef(initialRef),
+    initialVerse ? { kind: "notes", target: initialVerse } : levelFromRef(initialRef),
   );
   const [testament, setTestament] = useState<Testament>("OT");
   const [search, setSearch] = useState("");
-  const seeded = useRef(initialRef != null);
+  const seeded = useRef(initialVerse != null || initialRef != null);
 
   // Handle late-arriving initialRef once
   useEffect(() => {
@@ -57,6 +64,10 @@ export function BibleReader({
 
   // Report title changes
   useEffect(() => {
+    if (level.kind === "notes") {
+      onTitleChange?.("인용 노트", true);
+      return;
+    }
     const headerTitle =
       level.kind === "books"
         ? "성경"
@@ -79,7 +90,9 @@ export function BibleReader({
   };
 
   const onBack = () => {
-    if (level.kind === "chapters") setLevel({ kind: "books" });
+    if (level.kind === "notes") {
+      setLevel({ kind: "verses", book: level.target.book, chapter: level.target.chapter });
+    } else if (level.kind === "chapters") setLevel({ kind: "books" });
     else if (level.kind === "verses")
       setLevel({ kind: "chapters", book: level.book });
   };
@@ -157,11 +170,16 @@ export function BibleReader({
         />
       )}
 
+      {level.kind === "notes" && (
+        <VerseNotes verse={level.target} onOpenNote={onOpenNote} notesRevision={notesRevision} />
+      )}
+
       {level.kind === "verses" && (
         <VerseList
           book={level.book}
           chapter={level.chapter}
           insertMode={insertMode}
+          onSelect={(target) => setLevel({ kind: "notes", target })}
           onInsert={onInsertVerse}
           onChangeChapter={(chapter) =>
             setLevel({ kind: "verses", book: level.book, chapter })

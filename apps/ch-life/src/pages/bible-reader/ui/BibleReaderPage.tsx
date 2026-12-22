@@ -22,6 +22,7 @@ export function BibleReaderPage() {
       />
       <BibleReader
         insertMode="none"
+        onOpenNote={(id) => router.push({ pathname: "/note/[id]", params: { id, from: "bible" } })}
         onPositionChange={onPositionChange}
         onTitleChange={(next) => setTitle(next)}
       />

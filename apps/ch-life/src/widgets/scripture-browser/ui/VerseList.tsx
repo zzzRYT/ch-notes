@@ -5,6 +5,7 @@ import {
   chapterVerses,
   findBookMeta,
   type BookCode,
+  type Verse,
 } from "@/entities/scripture";
 
 export type InsertMode = "currentNote" | "none";
@@ -15,6 +16,7 @@ type Props = {
   insertMode?: InsertMode;
   /** Omitted in read-only mode (`insertMode="none"`); the insert button isn't rendered then. */
   onInsert?: (ref: string) => void;
+  onSelect: (verse: Verse) => void;
   onChangeChapter: (chapter: number) => void;
 };
 
@@ -25,6 +27,7 @@ export function VerseList({
   chapter,
   insertMode = "currentNote",
   onInsert,
+  onSelect,
   onChangeChapter,
 }: Props) {
   const meta = findBookMeta(book);
@@ -76,10 +79,18 @@ export function VerseList({
           keyExtractor={(v) => String(v.num)}
           renderItem={({ item }) => (
             <View className="flex-row items-start px-4 py-2.5 border-b border-rule gap-2">
-              <Text className="w-7 text-ink-3 tabular-nums">{item.num}</Text>
-              <Text className="flex-1 text-body-large leading-[1.5] text-ink font-body">
-                {item.text}
-              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${nameKo} ${chapter}:${item.num} ${item.text}`}
+                accessibilityHint="이 절을 인용한 노트를 봅니다"
+                onPress={() => onSelect({ book, chapter, verse: item.num, text: item.text })}
+                className="flex-1 flex-row gap-2 min-h-12"
+              >
+                <Text className="w-7 text-ink-3 tabular-nums">{item.num}</Text>
+                <Text className="flex-1 text-body-large leading-[1.5] text-ink font-body">
+                  {item.text}
+                </Text>
+              </Pressable>
               {insertMode !== "none" && (
                 <Pressable
                   onPress={() => onInsert?.(`${nameKo} ${chapter}:${item.num}`)}

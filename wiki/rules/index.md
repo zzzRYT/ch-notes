@@ -4,11 +4,11 @@
 
 **항상 참이어야 하는 것**을 코드 단위로 적은 곳이다. 정책([`../policy/index.md`](../policy/index.md))이 약속을, 계약([`../contracts/index.md`](../contracts/index.md))이 고정된 모양을 다룬다면, 여기는 **동작**을 다룬다.
 
-파일 하나가 코드 한 영역을 덮는다(예외는 [release.md](release.md) 하나 — 코드가 아니라 배포 상황을 덮는다). 증거 밀도는 영역마다 크게 다르다 — 순수 로직은 자동 증거가 촘촘하고, UI는 **전부 수동**이라 대문자 `MUST`를 쓰지 않는다.
+파일 하나가 코드 한 영역을 덮는다(예외는 [release.md](release.md) 하나 — 코드가 아니라 배포 상황을 덮는다). 증거 밀도는 영역마다 크게 다르다 — 순수 로직은 자동 증거가 촘촘하고, UI는 수동 확인이 필요한 규칙이 많다.
 
 ## 파일
 
-아래 "자동 증거" 칸은 **2026-09-05 `check.mjs` 기준의 사본**이다. 최신값은 언제나 [`../index.md`](../index.md)에 있다.
+아래 "자동 증거" 칸은 **2026-12-22 `check.mjs` 기준의 사본**이다. 최신값은 언제나 [`../index.md`](../index.md)에 있다.
 
 | 파일 | ID | 무엇을 정하나 | 대응 코드 | 자동 증거 |
 |---|---|---|---|---|
@@ -16,9 +16,9 @@
 | [editor-insert.md](editor-insert.md) | RULE-EDIT-001 ~ RULE-EDIT-019 | 참조 감지 → 문단 3분할 → 인용 블록 → 자동저장 · 인용 참조 교체 | `src/widgets/note-editor/**`, `src/features/scripture/insert/**` | 15/19 |
 | [note-persistence.md](note-persistence.md) | RULE-NOTE-001 ~ RULE-NOTE-008 | 로컬 SQLite 저장, id 생성, read-then-merge, 마이그레이션 | `src/entities/note/{model,api}/**` | 6/8 |
 | [search.md](search.md) | RULE-SEARCH-001 ~ RULE-SEARCH-009 | FTS 접두 검색, 대상은 제목·쓴 본문·인용 참조, 색인 동기화 | `src/entities/note/api/{sqlite-note-repo,migrate}.ts`, `src/features/note/search/**` | 8/9 |
-| [bible-reader.md](bible-reader.md) | RULE-BIBLE-001 ~ RULE-BIBLE-007 | 리더 3-진입점, 탐색은 공유하고 위치 복원·삽입은 진입점마다 다름 | `src/widgets/scripture-browser/**` | 4/7 |
+| [bible-reader.md](bible-reader.md) | RULE-BIBLE-001 ~ RULE-BIBLE-007, RULE-BIBLE-008 | 세 진입점의 공통 탐색·인용 노트 조회, 진입점별 위치 복원·삽입 | `src/widgets/scripture-browser/**` | 7/8 |
 | [share-markdown.md](share-markdown.md) | RULE-MD-001 ~ RULE-MD-008 | `.md` 왕복에서 무엇이 보존되고 무엇이 사라지는가 | `src/entities/note/api/markdown-*.ts`, `src/features/note/{import,export}/**` | 6/8 |
-| [settings-theme.md](settings-theme.md) | RULE-SET-001 ~ RULE-SET-006 | 설정 파싱 엄격도, 색은 `variation` 하나로 결정 | `src/features/settings/change/**`, `src/shared/ui/**` | 4/6 |
+| [settings-theme.md](settings-theme.md) | RULE-SET-001 ~ RULE-SET-006 | 설정 파싱 엄격도, 색은 `variation` 하나로 결정 | `src/features/settings/change/**`, `src/shared/ui/**` | 6/6 |
 | [scripture-map.md](scripture-map.md) | RULE-MAP-001, RULE-MAP-004 | 노트의 본문·인용을 검토된 사건 범위에 연결, 전체 기록 조회 (데이터·로직·훅만, 화면 없음) | `src/features/scripture/map/**`, `src/pages/scripture-map/**`, `src/entities/note/api/sqlite-note-repo.ts` | 2/2 |
 | [layout-a11y.md](layout-a11y.md) | RULE-UI-001 ~ RULE-UI-008 | 900px 폰/태블릿 분기, 터치 크기·라벨·대비·입력 장치 | `src/pages/notes/**`, `src/shared/ui/**`, `modules/hardware-keyboard/**` | **1/8** |
 | [release.md](release.md) | RULE-OTA-001 ~ RULE-OTA-010 | 오프라인 기본인 앱에 OTA를 얹을 때의 제약 | `src/app/_layout.tsx`, `src/entities/note/api/migrate.ts`, `src/features/app-update/notice/**` | **2/10** |

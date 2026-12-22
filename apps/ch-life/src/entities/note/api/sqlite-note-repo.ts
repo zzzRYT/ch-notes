@@ -201,6 +201,23 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
       return [...names];
     },
 
+    async listCitingNotes({ book, chapter, verse }) {
+      // EXISTS는 같은 절을 여러 번 인용해도 노트 한 행만 돌려준다.
+      return db.getAllAsync<Pick<Note, "id" | "title" | "createdAt">>(
+        `SELECT id, title, created_at AS createdAt FROM notes
+         WHERE EXISTS (
+           SELECT 1 FROM json_each(notes.body_json) AS block,
+                         json_each(block.value, '$.verses') AS v
+           WHERE json_extract(block.value, '$.type') = 'quote'
+             AND json_extract(v.value, '$.book') = ?
+             AND json_extract(v.value, '$.chapter') = ?
+             AND json_extract(v.value, '$.verse') = ?
+         )
+         ORDER BY created_at DESC, id`,
+        [book, chapter, verse],
+      );
+    },
+
     async delete(id: string): Promise<Note | null> {
       const note = await findById(id);
       if (!note) return null;

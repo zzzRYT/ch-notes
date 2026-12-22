@@ -176,10 +176,10 @@
 
 같은 `BibleReader`가 홈(읽기 전용)·에디터 모달·태블릿 패널 세 진입점에 재사용된다.
 
-**먼저 읽는다** — POL-SCRIPTURE-002 · RULE-BIBLE-001 · RULE-BIBLE-002 · RULE-BIBLE-003 · RULE-BIBLE-006 · RULE-UI-001 · [CONTRACT-BIBLE-JSON](contracts/CONTRACT-BIBLE-JSON.md) · [ADR-0011](decisions/ADR-0011-bible-entrypoints.md)
+**먼저 읽는다** — POL-SCRIPTURE-002 · RULE-BIBLE-001 · RULE-BIBLE-002 · RULE-BIBLE-003 · RULE-BIBLE-004 · RULE-BIBLE-006 · RULE-BIBLE-008 · [CONTRACT-NOTE-REPO](contracts/CONTRACT-NOTE-REPO.md) · RULE-UI-001 · [CONTRACT-BIBLE-JSON](contracts/CONTRACT-BIBLE-JSON.md) · [ADR-0011](decisions/ADR-0011-bible-entrypoints.md)
 
 **코드** `src/widgets/scripture-browser/**` · `src/pages/notes/ui/{BiblePanel,BibleLookupPanel}.tsx` · `src/pages/bible-reader/ui/BibleReaderPage.tsx`
-**테스트** `src/entities/scripture/api/__tests__/books-meta.test.ts` · `src/widgets/scripture-browser/lib/__tests__/{browser-search,level-from-ref}.test.ts` (4/7)
+**테스트** `src/entities/scripture/api/__tests__/books-meta.test.ts` · `src/widgets/scripture-browser/lib/__tests__/{browser-search,level-from-ref}.test.ts` · `src/widgets/scripture-browser/ui/__tests__/BibleReader.test.tsx` · `src/pages/note-editor/ui/__tests__/verse-note-links.test.tsx` · `src/entities/note/api/__tests__/note-repo.test.ts`
 
 **같은 변경에서 함께 고친다**
 1. 책 이름은 `src/entities/scripture/api/books-meta.ts`(삽입용)와 `src/entities/scripture/model/book-map.ts`(표시용) 두 표에서 온다 — 어긋나면 **넣은 참조와 보이는 참조가 달라진다**(B13).
@@ -188,7 +188,7 @@
 4. 900px는 `src/shared/lib/useResponsiveLayout.ts`의 `TABLET_BREAKPOINT` 한 곳이다.
 
 **함정**
-- 절까지 입력해도 **장까지만** 이동한다(A19). 삽입 토스트도 없다(A20).
+- 절까지 입력해도 **장까지만** 이동한다(A19). 삽입 결과는 배너로 알린다(A20).
 - 리더 컴포넌트는 `className` 토큰으로 색을 받는다(ADR-0025). 하드코딩 색은 남아 있지 않다 — 새로 넣지 않는다(B9).
 - "최근" 칩은 하드코딩 상수다(D5).
 - `BibleLookupPanel`은 문서에 없던 **네 번째** `citedRefs` 표기 경로다(B4).

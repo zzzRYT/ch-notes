@@ -174,21 +174,19 @@ confidence: 코드추론
 id: RULE-EDIT-008
 policy: POL-NOTE-001
 requirement: SHOULD
-statement: 문단 텍스트는 입력이 멈춘 뒤 800ms에 블록 배열로 반영되고, 노트 전체는 그로부터 500ms 뒤 DB에 저장된다. 성공은 알리지 않고 실패만 상단 배너로 알린다. 에디터 상단에는 완료·키보드 닫기 버튼을 두지 않는다.
+statement: WebView 본문은 입력이 멈추고 조합 중이 아니면 500ms 뒤 블록 배열로 반영되고, 노트 전체는 그로부터 500ms 뒤 DB에 저장된다. 성공은 알리지 않고 실패만 상단 배너로 알린다. 에디터 상단에는 완료·키보드 닫기 버튼을 두지 않는다.
 implemented_by:
-  - apps/ch-life/src/widgets/note-editor/ui/ParagraphInput.tsx (COMMIT_DEBOUNCE_MS = 800)
+  - apps/ch-life/src/widgets/note-editor/lib/doc-sync-bridge.ts (DEBOUNCE_MS = 500)
   - apps/ch-life/src/features/note/autosave/model/useAutoSave.ts (delayMs = 500)
   - apps/ch-life/src/widgets/note-editor/model/useNoteDraft.ts (폰·태블릿 공통 배선)
   - apps/ch-life/src/pages/note-editor/ui/NoteEditorPage.tsx (완료·키보드 닫기 버튼 없음)
 verified_by:
   - test: apps/ch-life/src/features/note/autosave/model/__tests__/useAutoSave-payload.test.ts
-  - manual: 입력 중단 후 약 1.3초 뒤 저장, 앱 재시작 시 보존
+  - manual: 입력 중단 후 약 1초 뒤 저장, 앱 재시작 시 보존
 confidence: 코드추론
 ```
 
-문단마다 `TextInput`이 별개이므로, 매 키 입력마다 상위 상태를 갱신하면 형제 블록이 전부 리렌더된다. 그래서 문단 안에서는 로컬 상태로 타이핑하고 **멈춘 뒤에만** 위로 올린다(코드 주석: `ParagraphInput`은 memo, 콜백은 `bodyRef`로 안정화).
-
-최악의 경우 입력 후 저장까지 **약 1.3초**가 비어 있다. 이 사이에 앱이 강제 종료되면 마지막 문단 입력이 사라질 수 있다. 다만 포커스를 잃을 때(`onBlur`)와 backspace 병합 시에는 디바운스를 취소하고 즉시 반영하므로, 화면을 벗어나는 정상 경로에서는 손실이 없다. ⚠️ 이는 네이티브 `ParagraphInput` 기준이며, WebView 에디터에서는 화면을 떠날 때 자동저장 타이머가 취소돼 손실이 있었다 — [`RULE-EDIT-018`](#rule-edit-018--화면을-떠나기-전에-마지막-입력까지-저장하고-실패하면-남는다)이 막는다.
+한글 조합 중에는 WebView가 전송을 미룬다. 입력 직후 화면을 떠날 때는 [`RULE-EDIT-018`](#rule-edit-018--화면을-떠나기-전에-마지막-입력까지-저장하고-실패하면-남는다)에 따라 마지막 입력을 저장한다.
 
 v1 spec 3.5의 "500ms 후 전체 덮어쓰기"와 달리, 실제로는 **해당 노트 row만** UPDATE 한다.
 
@@ -466,6 +464,8 @@ source:
 ```
 
 자동저장은 화면을 떠날 때 대기 타이머를 **취소**하므로([`RULE-EDIT-008`](#rule-edit-008--자동저장은-두-단계-디바운스)), 이 규칙이 없으면 입력 후 최대 약 1초의 마지막 입력이 사라진다. WebView 에디터는 입력이 멈춘 뒤 500ms에야 RN으로 본문을 보내기 때문에 `useAutoSave`의 `flush()`만으로는 부족하다 — 에디터가 가진 본문을 직접 읽어(`readBody`) 그 본문으로 저장한다. 읽지 못하면(웹뷰 미준비·1초 무응답) RN 상태로 저장한다.
+
+[성경 인용 노트](bible-reader.md)로 바꿀 때도 폰·태블릿 모두 마지막 본문을 읽고 저장한다. 이때는 본문 읽기에 실패하면 기존 편집기를 유지하고 다시 시도하도록 한다. 태블릿은 가져오기 전에 현재 노트를 저장하고, 가져온 뒤 현재 노트를 다시 읽어 덮어쓴 인용을 반영한다.
 
 이 규칙은 노트 편집 화면 전체에 적용된다. 폰의 노트 목록으로 돌아가는 기본 경로도 같은 화면을 거치므로 함께 보장된다.
 

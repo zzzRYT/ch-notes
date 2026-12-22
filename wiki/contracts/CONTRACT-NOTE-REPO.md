@@ -14,6 +14,7 @@ verified_by:
   - test: apps/ch-life/src/entities/note/api/__tests__/note-repo-search.test.ts
   - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts#note-repo listPreacherNames
   - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts#note-repo listRefSummaries
+  - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts#note-repo listCitingNotes
 confidence: 코드추론
 ```
 
@@ -29,6 +30,7 @@ confidence: 코드추론
 | `delete(id)` | 지우기 전 노트를 읽어 **스냅샷을 반환**한다. 없으면 `null` ([`RULE-NOTE-007`](../rules/note-persistence.md)) |
 | `restore(note)` | 스냅샷을 통째로 INSERT. **id·`created_at`을 보존**하므로 `create`와 다르다 ([`RULE-NOTE-007`](../rules/note-persistence.md)) |
 | `searchNotes(q)` | FTS 접두 매칭, 최대 200건. 결과는 `NoteSearchHit` = `Note` + `excerpt`(본문이 일치한 자리 주변 글, 아니면 `null`) ([`RULE-SEARCH-*`](../rules/search.md)) |
+| `listCitingNotes({book, chapter, verse})` | 전체 로컬 노트 중 본문 `quote.verses`의 한 원소가 세 값 모두 일치하는 노트의 `{id, title, createdAt}`을 각각 한 번, 작성일 내림차순으로 반환한다. 200건 제한 없이 SQLite `json_each`와 `EXISTS`로 조회한다. [RULE-BIBLE-008](../rules/bible-reader.md) |
 | `listRefSummaries()` | 저장된 **모든** 노트의 `{id, title, scripture, citedRefs, createdAt}`만, `created_at DESC`. **200건 상한 없음**, 본문(`body_json`)은 읽지 않고 스키마·데이터를 바꾸지 않는다. 말씀 지도(`useScriptureMap`)가 쓴다 |
 
 `create`·`update`·`restore`는 노트를 쓴 뒤 본문 색인을 채운다. 색인만 실패하면 던지지 않는다([`RULE-SEARCH-008`](../rules/search.md)).
