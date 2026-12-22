@@ -32,6 +32,10 @@ export type NoteRefSummary = {
   createdAt: number;
 };
 
+export type NoteSort = "createdAt" | "updatedAt";
+export type NoteListOptions = { sortBy?: NoteSort; preacher?: string };
+export type PreacherCount = { name: string; count: number };
+
 /** 검색 결과 한 건. `excerpt`는 본문이 일치했을 때 그 주변 글, 아니면 `null`. */
 export type NoteSearchHit = Note & { excerpt: string | null };
 
@@ -43,7 +47,7 @@ export type NoteRepo = {
   create(input: NoteInput): Promise<string>;
   update(id: string, patch: NotePatch): Promise<void>;
   findById(id: string): Promise<Note | null>;
-  listRecent(opts: { limit: number }): Promise<Note[]>;
+  listRecent(opts: NoteListOptions & { limit: number }): Promise<Note[]>;
   /** 전체 노트에서 공백을 정리한 고유 설교자 이름을 최근 작성순으로 반환한다. */
   listPreacherNames(): Promise<string[]>;
   listCitingNotes(
@@ -51,7 +55,8 @@ export type NoteRepo = {
   ): Promise<Pick<Note, "id" | "title" | "createdAt">[]>;
   delete(id: string): Promise<Note | null>;
   restore(note: Note): Promise<void>;
-  searchNotes(query: string): Promise<NoteSearchHit[]>;
+  listPreacherCounts(): Promise<PreacherCount[]>;
+  searchNotes(query: string, options?: NoteListOptions): Promise<NoteSearchHit[]>;
   /** 저장된 **모든** 노트의 설교 본문·인용 요약. 200건 상한 없음, 최신순. */
   listRefSummaries(): Promise<NoteRefSummary[]>;
 };

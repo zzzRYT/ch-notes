@@ -7,7 +7,7 @@ import { resolveImportConflict, type ConflictPolicy } from './import-decision';
 export type { ConflictPolicy, ConflictResult } from './import-decision';
 export { resolveImportConflict } from './import-decision';
 
-export type ImportSummary = { imported: number; skipped: number };
+export type ImportSummary = { imported: number; skipped: number; overwrittenId?: string };
 
 export async function pickAndImport(
   repo: NoteRepo,
@@ -57,7 +57,7 @@ export async function pickAndImport(
       location: note.location,
       scripture: note.scripture,
     });
-    return { imported: 1, skipped: 0 };
+    return { imported: 1, skipped: 0, overwrittenId: note.id };
   }
   return { imported: 0, skipped: 1 };
 }

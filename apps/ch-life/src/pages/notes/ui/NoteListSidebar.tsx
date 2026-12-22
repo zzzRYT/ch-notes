@@ -1,21 +1,15 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Download, Settings } from "lucide-react-native";
-import {
-  groupNotesByDay,
-  formatTime,
-  noteTitleOrFallback,
-  useNoteRepo,
-  type Note,
-  type NoteSearchHit,
-} from "@/entities/note";
+import { formatTime, noteTitleOrFallback } from "@/entities/note";
 import { formatRef } from "@/entities/scripture";
-import { useNoteDeleteStore } from "@/features/note/delete";
-import { useNoteSearch } from "@/features/note/search";
+import type { useNoteSearch } from "@/features/note/search";
 import { SwipeToDelete, useTheme } from "@/shared/ui";
+import { NoteListOptions } from "./NoteListOptions";
 
 type Props = {
-  notes: readonly Note[];
+  list: ReturnType<typeof useNoteSearch>;
+  revision: unknown;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
@@ -26,7 +20,8 @@ type Props = {
 };
 
 export function NoteListSidebar({
-  notes,
+  list,
+  revision,
   selectedId,
   onSelect,
   onDelete,
@@ -37,18 +32,8 @@ export function NoteListSidebar({
 }: Props) {
   // lucide 아이콘 색만 prop으로.
   const { colors } = useTheme();
-  const [query, setQuery] = useState("");
+  const { query, setQuery, groups, sortBy, options, setOptions, isFiltered } = list;
   const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
-
-  const { results } = useNoteSearch(useNoteRepo(), query, notes);
-  // 방금 지운 노트는 다시 검색되기 전이라도 결과에서 뺀다.
-  const deletedId = useNoteDeleteStore((s) => s.deletedNote?.id);
-
-  const groups = useMemo(() => {
-    const items: readonly (Note & Partial<Pick<NoteSearchHit, "excerpt">>)[] =
-      results?.filter((n) => n.id !== deletedId) ?? notes;
-    return groupNotesByDay(items);
-  }, [results, deletedId, notes]);
 
   return (
     <View className="flex-1 border-r-hairline bg-paper border-rule">
@@ -108,6 +93,9 @@ export function NoteListSidebar({
           accessibilityLabel="노트 검색"
         />
       </View>
+      <View className="mx-3">
+        <NoteListOptions options={options} onChange={setOptions} revision={revision} />
+      </View>
       <ScrollView
         className="flex-1"
         contentContainerClassName="pt-2 pb-10"
@@ -143,6 +131,7 @@ export function NoteListSidebar({
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
+                    accessibilityValue={{ text: formatTime(n[sortBy]) }}
                     accessibilityLabel={
                       n.excerpt ? `${title}, ${n.excerpt}` : title
                     }
@@ -166,7 +155,7 @@ export function NoteListSidebar({
                     </Text>
                     <View className="flex-row items-center gap-1.5">
                       <Text className="font-medium text-ink-3 text-caption">
-                        {formatTime(n.createdAt)}
+                        {formatTime(n[sortBy])}
                       </Text>
                       {n.citedRefs[0] && (
                         <>
@@ -193,7 +182,7 @@ export function NoteListSidebar({
         ))}
         {groups.length === 0 && (
           <Text className="text-label text-center pt-[30px] text-ink-3">
-            {results ? "검색 결과 없음" : "노트가 없습니다"}
+            {isFiltered ? "검색 결과 없음" : "노트가 없습니다"}
           </Text>
         )}
       </ScrollView>

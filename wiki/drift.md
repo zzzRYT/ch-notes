@@ -262,8 +262,8 @@ RULE-EDIT-008의 800ms는 연결되지 않은 네이티브 문단 기준이었�
 ### C1. 테스트가 프로덕션 DDL을 검증하지 않는다
 DB 테스트는 `schema.sql`을 읽는데 프로덕션은 `entities/note/api/sqlite-note-repo.ts`의 `NOTE_SCHEMA_SQL`을 실행한다(B1). **오라클과 실물이 다른 파일이다.**
 
-### C2. 이름과 검증 내용이 다른 테스트
-`apps/ch-life/src/entities/note/api/__tests__/note-repo-search.test.ts`의 `"최신 updated_at 우선"`은 노트를 만들기만 하고 수정하지 않으므로 실제로는 **`created_at` 정렬을 검증한다.** 이름을 믿고 "updated_at 정렬이 보장된다"고 읽으면 틀린다.
+### C2. 이름과 검증 내용이 다른 테스트 — 해소(2026-12-22)
+`apps/ch-life/src/entities/note/api/__tests__/note-repo-search.test.ts`의 `"최신 updated_at 우선"`은 노트를 만들기만 해 작성일과 수정일을 구별할 수 없었다. 두 날짜의 순서가 다른 205건으로 기본 정렬, 수정일 전환, 설교자 필터와 200건 상한을 함께 검증한다.
 
 ### C3. UI 계층에 자동 증거가 없다
 RN 컴포넌트 테스트 라이브러리가 설치되어 있지 않다. 에디터 상호작용(포커스 이동, backspace 병합, 힌트 칩, 시트 애니메이션, 반응형 분기)은 전부 수동 확인이다. 이 위키의 UI 규칙이 `SHOULD`인 이유다.

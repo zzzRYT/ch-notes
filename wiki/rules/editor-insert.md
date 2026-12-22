@@ -182,13 +182,14 @@ implemented_by:
   - apps/ch-life/src/pages/note-editor/ui/NoteEditorPage.tsx (완료·키보드 닫기 버튼 없음)
 verified_by:
   - test: apps/ch-life/src/features/note/autosave/model/__tests__/useAutoSave-payload.test.ts
+  - test: apps/ch-life/src/widgets/note-editor/model/__tests__/useNoteDraft.test.tsx
   - manual: 입력 중단 후 약 1초 뒤 저장, 앱 재시작 시 보존
 confidence: 코드추론
 ```
 
 한글 조합 중에는 WebView가 전송을 미룬다. 입력 직후 화면을 떠날 때는 [`RULE-EDIT-018`](#rule-edit-018--화면을-떠나기-전에-마지막-입력까지-저장하고-실패하면-남는다)에 따라 마지막 입력을 저장한다.
 
-v1 spec 3.5의 "500ms 후 전체 덮어쓰기"와 달리, 실제로는 **해당 노트 row만** UPDATE 한다.
+자동저장과 화면 전환 직전 저장 모두 불러온 초안이나 마지막으로 저장한 값과 저장 내용이 같으면 UPDATE를 생략한다. 열람만으로 수정일 순서가 바뀌는 일을 막는다. 저장에 실패한 값은 다시 저장할 수 있다.
 
 ## RULE-EDIT-009 · citedRefs는 저장할 때 본문에서 재계산한다
 
@@ -451,12 +452,14 @@ statement: 노트 에디터 화면은 헤더 뒤로 버튼·기기 뒤로·뒤�
 implemented_by:
   - apps/ch-life/src/pages/note-editor/model/useSaveBeforeLeave.ts (beforeRemove 가로채기)
   - apps/ch-life/src/pages/note-editor/ui/NoteEditorPage.tsx (삭제 뒤 skip)
+  - apps/ch-life/src/pages/notes/ui/TabletWorkspace.tsx (saveBeforeSwitch)
   - apps/ch-life/src/widgets/note-editor/model/save-live.ts (에디터 본문을 읽어 flush)
   - apps/ch-life/src/widgets/note-editor/ui/RichNoteEditor.tsx (readBody — 웹뷰 무응답은 1초 뒤 포기)
   - apps/ch-life/src/features/note/autosave/model/useAutoSave.ts (flush(live) — 화면 상태 대신 live 본문 저장)
 verified_by:
   - test: apps/ch-life/src/pages/note-editor/model/__tests__/useSaveBeforeLeave.test.tsx
   - test: apps/ch-life/src/features/note/autosave/model/__tests__/useAutoSave-flush.test.tsx
+  - test: apps/ch-life/src/pages/notes/ui/__tests__/note-search.test.tsx#설교자와 수정일을 검색에 함께 적용하고 전체로 해제한다
   - manual: 입력 직후 헤더 버튼·기기 뒤로·제스처로 나갔다 돌아와 마지막 글자가 남아 있는지, iOS 한글 조합 중 readBody가 글자를 삼키지 않는지, 비행기 모드에서 저장이 실패할 때의 동작 (미확인 — 실기기 필요)
 confidence: 코드추론
 source:
@@ -465,7 +468,7 @@ source:
 
 자동저장은 화면을 떠날 때 대기 타이머를 **취소**하므로([`RULE-EDIT-008`](#rule-edit-008--자동저장은-두-단계-디바운스)), 이 규칙이 없으면 입력 후 최대 약 1초의 마지막 입력이 사라진다. WebView 에디터는 입력이 멈춘 뒤 500ms에야 RN으로 본문을 보내기 때문에 `useAutoSave`의 `flush()`만으로는 부족하다 — 에디터가 가진 본문을 직접 읽어(`readBody`) 그 본문으로 저장한다. 읽지 못하면(웹뷰 미준비·1초 무응답) RN 상태로 저장한다.
 
-[성경 인용 노트](bible-reader.md)로 바꿀 때도 폰·태블릿 모두 마지막 본문을 읽고 저장한다. 이때는 본문 읽기에 실패하면 기존 편집기를 유지하고 다시 시도하도록 한다. 태블릿은 가져오기 전에 현재 노트를 저장하고, 가져온 뒤 현재 노트를 다시 읽어 덮어쓴 인용을 반영한다.
+[성경 인용 노트](bible-reader.md)로 바꿀 때도 폰·태블릿 모두 마지막 본문을 읽고 저장한다. 태블릿은 목록·검색·필터에서 다른 노트를 선택하거나, 새 노트를 만들거나, 복원된 노트로 전환하거나, 가져오기를 시작할 때도 같다. 본문 읽기나 저장에 실패하면 기존 편집기를 유지하고 다시 시도하도록 한다. 필터를 바꾸는 것만으로는 편집 중인 노트가 바뀌지 않는다. 가져오기가 현재 노트를 덮어쓰면 다시 읽는다.
 
 이 규칙은 노트 편집 화면 전체에 적용된다. 폰의 노트 목록으로 돌아가는 기본 경로도 같은 화면을 거치므로 함께 보장된다.
 

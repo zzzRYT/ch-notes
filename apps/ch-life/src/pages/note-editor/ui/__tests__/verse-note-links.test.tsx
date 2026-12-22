@@ -82,7 +82,7 @@ it("태블릿은 저장 후 최근 목록 밖의 노트를 열고 성경 패널�
   mockRepo.findById.mockImplementation(async (id) => id === "old" ? old : recent);
   mockRunImport.mockImplementation(async () => {
     old = { ...old, body: imported };
-    return { summary: { imported: 1 } };
+    return { summary: { imported: 1, overwrittenId: "old" } };
   });
   mockRepo.update.mockRejectedValueOnce(new Error("db")).mockResolvedValue(undefined);
   const last = [{ type: "paragraph", text: "방금 입력" }];
@@ -96,14 +96,14 @@ it("태블릿은 저장 후 최근 목록 밖의 노트를 열고 성경 패널�
   await act(async () => { await panel.props.onOpenNote("old"); });
   expect(mockRepo.update).toHaveBeenCalledWith("a", expect.objectContaining({ body: last }));
   expect(mockRepo.findById).toHaveBeenLastCalledWith("old");
-  expect(sidebar().notes).toContainEqual(old);
+  expect(sidebar().revision).toContainEqual(old);
   expect(tree.root.findByType(NoteEditor).props.body).toEqual(oldBody);
   expect(tree.root.findByType(BiblePanel)).toBe(panel);
   const revision = panel.props.notesRevision;
   await act(async () => { await sidebar().onImport(); });
   expect(panel.props.notesRevision).toBeGreaterThan(revision);
   expect(sidebar().selectedId).toBe("old");
-  expect(sidebar().notes).toContainEqual(old);
+  expect(sidebar().revision).toContainEqual(old);
   expect(tree.root.findByType(NoteEditor).props.body).toEqual(imported);
   expect(mockPush).not.toHaveBeenCalled();
   act(() => tree.unmount());
