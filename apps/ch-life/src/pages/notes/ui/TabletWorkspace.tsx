@@ -64,10 +64,9 @@ export function TabletWorkspace() {
   const editorRef = useRef<NoteEditorHandle>(null);
   const [importRevision, setImportRevision] = useState(0);
   const noteRevision = useNoteDeleteStore((state) => state.noteRevision);
-  const selectedIdRef = useRef(selectedId);
-  selectedIdRef.current = selectedId;
+  const switchingRef = useRef(false);
 
-  // 검색은 최근 200건 밖의 노트도 연다. 열어 둔 노트가 목록에서 빠지면 선택이
+  // 검색과 성경 패널은 최근 200건 밖의 노트도 연다. 열어 둔 노트가 목록에서 빠지면 선택이
   // 풀려 대기 중인 자동저장이 취소되므로 함께 싣는다.
   const loadNotes = useCallback(
     async (keepId: string | null) => {
@@ -110,38 +109,47 @@ export function TabletWorkspace() {
     snapshot,
   } = draft;
 
-  // Reload after note deletion/restoration, selecting a restored note first.
+  async function openNote(id: string) {
+    if (id === selectedId) return;
+    if (deletingRef.current || switchingRef.current) throw new Error("Note is busy");
+    switchingRef.current = true;
+    try {
+      await saveBeforeSwitch(draft, editorRef);
+      setSelectedId(id);
+      if (!notes.some((note) => note.id === id)) {
+        setNotes(await loadNotes(id));
+      }
+    } finally {
+      switchingRef.current = false;
+    }
+  }
+
+  function handleSelect(id: string) {
+    return openNote(id).catch(() => {
+      setSaveErr("노트를 열지 못했습니다. 저장 상태를 확인하고 다시 시도해 주세요.");
+    });
+  }
+
+  // 편집할 때마다 목록을 다시 읽지 않고, 복원 시점의 편집기에서 저장한다.
+  const latest = useRef({ selectedId, handleSelect });
+  latest.current = { selectedId, handleSelect };
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const list = await loadNotes(selectedIdRef.current);
+      const list = await loadNotes(latest.current.selectedId);
       if (cancelled) return;
       setNotes(list);
       const restoredId = useNoteDeleteStore.getState().lastRestoredNoteId;
-      setSelectedId((current) => {
-        if (restoredId && list.some((note) => note.id === restoredId)) {
-          return restoredId;
-        }
-        // 성경에서 연 노트는 최근 200건 밖일 수 있다. 현재 노트 삭제는 handleDelete가 처리한다.
-        if (current) return current;
-        return list[0]?.id ?? null;
-      });
+      if (restoredId) {
+        await latest.current.handleSelect(restoredId);
+      } else {
+        setSelectedId((current) => current ?? list[0]?.id ?? null);
+      }
     })().catch((e) => console.warn("workspace load failed", e));
     return () => {
       cancelled = true;
     };
   }, [loadNotes, noteRevision]);
-
-  const handleSelect = useCallback(
-    (id: string) => {
-      setSelectedId(id);
-      if (notes.some((note) => note.id === id)) return;
-      loadNotes(id)
-        .then(setNotes)
-        .catch((e) => console.warn("workspace load failed", e));
-    },
-    [notes, loadNotes],
-  );
 
   const handleDelete = useCallback(
     async (id: string) => {
@@ -193,7 +201,7 @@ export function TabletWorkspace() {
     }
     const { summary, message } = await runImport();
     if (summary && summary.imported > 0) {
-      setNotes(await loadNotes(selectedIdRef.current));
+      setNotes(await loadNotes(latest.current.selectedId));
       setImportRevision((r) => r + 1);
     }
     const acted = summary
@@ -376,12 +384,7 @@ export function TabletWorkspace() {
             citedRefs={citedRefs}
             onInsert={insertRef}
             notesRevision={draft.saveRevision + importRevision}
-            onOpenNote={async (id) => {
-              if (id === selectedId) return;
-              if (deletingRef.current) throw new Error("Deleting note");
-              await saveBeforeSwitch(draft, editorRef);
-              handleSelect(id);
-            }}
+            onOpenNote={openNote}
             onCollapse={() => setRightOpen(false)}
           />
         </View>
