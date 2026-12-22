@@ -7,16 +7,16 @@
 | | 개수 |
 |---|---|
 | 사용자 정책 `POL` | 12 |
-| 도메인 규칙 `RULE` | 79 |
+| 도메인 규칙 `RULE` | 80 |
 | 계약 `CONTRACT` | 7 |
 | 결정 `ADR` | 29 |
-| **합계** | **127** |
+| **합계** | **128** |
 
 | 지표 | 값 |
 |---|---|
-| 자동 증거(test/ci)가 붙은 RULE | **51/79 (65%)** |
-| 나머지 28건 | 수동 QA 또는 현상 서술 — 대부분 UI 계층 |
-| 근거가 기록으로 남아 있는 항목 | 71 |
+| 자동 증거(test/ci)가 붙은 RULE | **54/80 (68%)** |
+| 나머지 26건 | 수동 QA 또는 현상 서술 — 대부분 UI 계층 |
+| 근거가 기록으로 남아 있는 항목 | 72 |
 | 코드에서 추론한 항목 | 51 |
 | **확인 필요 (사용자 답 대기)** | **5** → [`drift.md`](drift.md) E절 |
 
@@ -32,7 +32,7 @@
 | [`POL-NOTE-002`](policy/POL-NOTE.md) | — | — | 기록됨 | 노트 상단에 설교 제목·날짜·설교자·장소·생명양식(대표 본문)을 항상 보이는 형태로 기록할 수 있어야 한다. |
 | [`POL-NOTE-003`](policy/POL-NOTE.md) | — | — | 코드추론 | 노트는 날짜별로 묶여 최신순으로 보이고, 제목과 인용한 구절로 찾을 수 있어야 한다. |
 | [`POL-PORT-001`](policy/POL-PORTABILITY.md) | — | — | 기록됨 | 노트 한 개는 언제든 표준 Markdown 파일로 내보낼 수 있어야 하고, 그 파일은 다른 마크다운 앱에서 열려야 하며, 다시 가져와도 내용이 보존되어야 한다. |
-| [`POL-PRIVACY-001`](policy/POL-PRIVACY.md) | MUST NOT | waiver | 기록됨 | 앱은 사용자 콘텐츠(노트·인용·설정)와 식별 정보를 외부로 전송하지 않는다. 계정도 서버도 없다. 예외는 Firebase Analytics의 익명 자동 수집 통계뿐이다(ADR-0029). |
+| [`POL-PRIVACY-001`](policy/POL-PRIVACY.md) | MUST NOT | waiver | 기록됨 | 앱은 사용자 콘텐츠(노트·인용·설정)와 식별 정보를 외부로 전송하지 않는다. 계정도 서버도 없다. 예외는 Firebase Analytics의 익명 통계(자동 수집 + 화면 조회 screen_view)뿐이다(ADR-0029). |
 | [`POL-RELEASE-001`](policy/POL-RELEASE.md) | MUST | 자동 | 기록됨 | OTA 업데이트는 CI(타입체크·린트·테스트)가 통과한 커밋에서만 발행되고, 사용자에게 닿는 production 채널은 release 가지에서만 낸다. 네이티브 변경은 OTA로 전달할 수 없으므로 새 빌드를 낸다. |
 | [`POL-RELEASE-002`](policy/POL-RELEASE.md) | MUST | 수동 (waiver) | 코드추론 | 네트워크에 한 번도 닿지 않아도 스토어에서 설치한 앱은 모든 기능이 동작하고, 업데이트 확인의 실패나 지연이 사용을 막지 않는다. |
 | [`POL-RELEASE-003`](policy/POL-RELEASE.md) | MUST | 수동 (waiver) | 코드추론 | 업데이트는 진행 중인 작성을 끊지 않고, 그 업데이트를 되돌리더라도 사이에 저장된 노트를 열 수 없거나 내보낼 수 없게 만들지 않는다. |
@@ -62,7 +62,7 @@
 | [`RULE-EDIT-005`](rules/editor-insert.md) | SHOULD | 수동 | 기록됨 | 커서 바로 앞이 본문 조회에 성공하는 참조일 때만 화면 하단에 떠 있는 힌트 칩(참조 + space 안내)을 보여준다. |
 | [`RULE-EDIT-006`](rules/editor-insert.md) | SHOULD NOT | 수동 | 코드추론 | 인용 블록의 본문은 사용자가 수정할 수 없다. 표시 형태(카드/인용바/접힘)만 설정에 따라 달라진다. 참조를 다른 구절로 바꾸는 것은 본문 수정이 아니다 — RULE-EDIT-014의 시트가 인용 블록을 통째로 다시 만든다. |
 | [`RULE-EDIT-007`](rules/editor-insert.md) | MUST | 자동 | 코드추론 | 저장되는 인용 블록의 status는 언제나 "loaded"다. "loading"과 "error"는 타입에는 있으나 어떤 코드 경로에서도 생성되지 않는다. 인용 블록은 makeQuoteBlock으로만 만들고, 예외는 마크다운 파서 하나다. |
-| [`RULE-EDIT-008`](rules/editor-insert.md) | SHOULD | 자동 | 코드추론 | 문단 텍스트는 입력이 멈춘 뒤 800ms에 블록 배열로 반영되고, 노트 전체는 그로부터 500ms 뒤 DB에 저장된다. 성공은 알리지 않고 실패만 상단 배너로 알린다. 에디터 상단에는 완료·키보드 닫기 버튼을 두지 않는다. |
+| [`RULE-EDIT-008`](rules/editor-insert.md) | SHOULD | 자동 | 코드추론 | WebView 본문은 입력이 멈추고 조합 중이 아니면 500ms 뒤 블록 배열로 반영되고, 노트 전체는 그로부터 500ms 뒤 DB에 저장된다. 성공은 알리지 않고 실패만 상단 배너로 알린다. 에디터 상단에는 완료·키보드 닫기 버튼을 두지 않는다. |
 | [`RULE-EDIT-009`](rules/editor-insert.md) | MUST | 자동 | 코드추론 | 노트의 citedRefs는 사용자가 관리하는 값이 아니라, 저장 시점에 body의 quote 블록에서 등장 순서대로 중복 없이 추출한 결과다. |
 | [`RULE-EDIT-010`](rules/editor-insert.md) | MUST | 자동 | 기록됨 | 굵게·기울임·밑줄은 별도 스팬 모델이 아니라 블록 텍스트 안의 경량 마크다운(**굵게**, _기울임_, ++밑줄++)으로 저장한다. |
 | [`RULE-EDIT-011`](rules/editor-insert.md) | MUST | 자동 | 기록됨 | 설교 메타 필드는 제목 → 날짜 → 설교자 → 장소 → 생명양식 순으로 Return 키로 이동하고, 마지막 필드에서 Return을 누르면 본문 첫 문단으로 포커스가 넘어간다. |
@@ -119,10 +119,11 @@
 | [`RULE-BIBLE-001`](rules/bible-reader.md) | SHOULD | 자동 | 기록됨 | 성경은 책 목록 → 장 그리드 → 절 목록 3단으로 탐색한다. 책 목록은 구약/신약 세그먼트로 나뉘고, 리더 안의 "뒤로"는 한 단계씩 거슬러 올라간다. |
 | [`RULE-BIBLE-002`](rules/bible-reader.md) | MUST | 자동 | 코드추론 | 성경 검색창은 "골"(책) / "골 3"(장) / "골 3:20"(절) 세 가지를 구분해 해당 단계로 바로 이동한다. 영어 책 이름도 같게 동작한다. |
 | [`RULE-BIBLE-003`](rules/bible-reader.md) | MUST | 자동 | 기록됨 | 에디터 모달·태블릿 패널은 마지막으로 본 책과 장을 settings.lastBibleRef에 "Gen 1" 형태로 저장하고 다음 진입 때 그 장부터 시작한다. 홈 성경은 매번 책 목록부터 연다. 절 스크롤 위치는 저장하지 않는다. |
-| [`RULE-BIBLE-004`](rules/bible-reader.md) | SHOULD | 수동 | 기록됨 | 홈에서 연 성경은 읽기 전용이라 삽입 버튼을 렌더하지 않는다. 에디터 모달과 태블릿 패널에서만 절 옆 ＋ 버튼으로 현재 노트에 인용을 넣는다. |
+| [`RULE-BIBLE-004`](rules/bible-reader.md) | SHOULD | 자동 | 기록됨 | 홈에서 연 성경은 읽기 전용이라 삽입 버튼을 렌더하지 않는다. 에디터 모달과 태블릿 패널에서만 절 옆 ＋ 버튼으로 현재 노트에 인용을 넣는다. |
 | [`RULE-BIBLE-005`](rules/bible-reader.md) | MUST | 자동 | 코드추론 | 이전/다음 장 버튼은 1장과 마지막 장에서 비활성화된다. 장 수는 bible.json에서 계산한다. |
-| [`RULE-BIBLE-006`](rules/bible-reader.md) | SHOULD | 수동 | 코드추론 | 절 옆 ＋로 넣는 인용의 참조 문자열은 "{정식한국어책명} {장}:{절}" 이며 언제나 한 절이다. 범위 인용은 이 경로로 만들 수 없다. |
+| [`RULE-BIBLE-006`](rules/bible-reader.md) | SHOULD | 자동 | 코드추론 | 절 옆 ＋로 넣는 인용의 참조 문자열은 "{정식한국어책명} {장}:{절}" 이며 언제나 한 절이다. 범위 인용은 이 경로로 만들 수 없다. |
 | [`RULE-BIBLE-007`](rules/bible-reader.md) | SHOULD | 수동 | 기록됨 | 절을 노트에 담아도 시트·사이드바·패널은 열린 상태를 유지해 연속으로 여러 절을 담을 수 있다. |
+| [`RULE-BIBLE-008`](rules/bible-reader.md) | MUST | 자동 | 기록됨 | 홈 성경·에디터 성경·태블릿 성경에서 절 본문을 누르면 선택한 절과 인용 노트 수·목록을 표시하고, 0건도 명시한다. 모든 로컬 노트의 본문 quote.verses 중 책 코드·장·절이 모두 일치하는 노트만 한 번씩 센다. 목록에서 기존 노트를 열고 같은 절로 돌아올 수 있다. |
 
 ### 설정·테마 — [`rules/settings-theme.md`](rules/settings-theme.md)
 
@@ -178,7 +179,7 @@
 | [`CONTRACT-DB-NOTES`](contracts/CONTRACT-DB-NOTES.md) | 기록됨 | 노트는 ch-life.db의 notes 테이블에 저장되고, 검색은 notes_fts 가상 테이블에 트리거로 동기화된다. 이 DDL은 두 파일에 중복 기록되어 있으며 항상 함께 바뀌어야 한다. |
 | [`CONTRACT-DOMAIN-NOTE`](contracts/CONTRACT-DOMAIN-NOTE.md) | 코드추론 | 노트 엔티티가 소유하는 Note / BlockNode / CitationVerse 타입 정의. DB 행, 마크다운 파일, 화면 상태가 모두 이 모양으로 수렴한다. 인용 스냅샷은 성경 엔티티를 참조하지 않고 본문·참조·판본(editionId)을 스스로 든다. |
 | [`CONTRACT-MD-NOTE`](contracts/CONTRACT-MD-NOTE.md) | 기록됨 | 노트 하나는 YAML frontmatter + 표준 Markdown 본문을 가진 .md 파일 하나로 표현된다. 이 형식은 앱 밖으로 나가므로 하위 호환을 깨면 이미 내보낸 파일을 다시 읽을 수 없다. |
-| [`CONTRACT-NOTE-REPO`](contracts/CONTRACT-NOTE-REPO.md) | 코드추론 | 화면은 SQL을 직접 쓰지 않고 NoteRepo 인터페이스의 여덟 함수만 사용한다. 인터페이스는 entities/note/model에, SQLite 구현은 entities/note/api에 있고, 구현 인스턴스는 app/_layout.tsx(Composition Root)가 만들어 NoteRepoProvider로 넘긴다. 구현은 DbAdapter에만 의존해 프로덕션(expo-sqlite)과 테스트(better-sqlite3)에서 같은 코드로 동작한다. |
+| [`CONTRACT-NOTE-REPO`](contracts/CONTRACT-NOTE-REPO.md) | 코드추론 | 화면은 SQL을 직접 쓰지 않고 NoteRepo 인터페이스의 아홉 함수만 사용한다. 인터페이스는 entities/note/model에, SQLite 구현은 entities/note/api에 있고, 구현 인스턴스는 app/_layout.tsx(Composition Root)가 만들어 NoteRepoProvider로 넘긴다. 구현은 DbAdapter에만 의존해 프로덕션(expo-sqlite)과 테스트(better-sqlite3)에서 같은 코드로 동작한다. |
 | [`CONTRACT-RELEASE`](contracts/CONTRACT-RELEASE.md) | 기록됨 | 앱은 Hot Updater(OTA)와 EAS Build 두 경로로만 사용자에게 닿는다. OTA 번들은 앱 버전(updateStrategy appVersion)과 채널에 묶이므로 version을 올리면 기존 설치본에는 전달되지 않는다. |
 | [`CONTRACT-SETTINGS-FILE`](contracts/CONTRACT-SETTINGS-FILE.md) | 기록됨 | 앱 설정은 문서 디렉터리의 settings.json 하나에 객체 그대로 직렬화된다. fontScale과 themePreference는 필수이며, 나머지 필드는 없거나 잘못돼도 개별 폴백한다. |
 

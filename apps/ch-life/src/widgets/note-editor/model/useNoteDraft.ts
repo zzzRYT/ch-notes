@@ -19,7 +19,7 @@ export type NoteDraftStatus =
   | "idle"
   | "loading"
   | "loaded"
-  /** 저장소에 없는 id. 편집은 되지만 저장하지 않는다. */
+  /** 저장소에 없거나 불러오지 못한 id. */
   | "missing";
 
 type Options = {
@@ -27,6 +27,7 @@ type Options = {
   noteId: string | null;
   /** 삭제 진행 중처럼 자동저장을 잠시 멈춰야 할 때 false. */
   enabled?: boolean;
+  importRevision?: number;
   /** 저장이 끝난 뒤 — 태블릿이 목록 캐시를 갱신하는 데 쓴다. */
   onSaved?: (id: string, patch: NoteDraftPatch) => void;
   saveErrorMessage: string;
@@ -44,6 +45,7 @@ export function useNoteDraft({
   repo,
   noteId,
   enabled = true,
+  importRevision,
   onSaved,
   saveErrorMessage,
 }: Options) {
@@ -56,6 +58,7 @@ export function useNoteDraft({
   const [status, setStatus] = useState<NoteDraftStatus>("idle");
   // status가 어느 id의 것인지 — id를 바꾸는 순간 옛 노트의 저장이 새 id로 가면 안 된다.
   const [loadedId, setLoadedId] = useState<string | null>(null);
+  const [saveRevision, setSaveRevision] = useState(0);
   const [saveErr, setSaveErr] = useState<string | null>(null);
   // 삽입 콜백은 안정적이어야 하므로(브라우저 시트가 props로 받는다) 본문은 ref로도 든다.
   const bodyRef = useRef(body);
@@ -104,13 +107,14 @@ export function useNoteDraft({
     return () => {
       cancelled = true;
     };
-  }, [repo, noteId, setBody]);
+  }, [repo, noteId, setBody, importRevision]);
 
   const save = useCallback(
     async (patch: NoteDraftPatch) => {
       if (!noteId) return;
       await repo.update(noteId, patch);
       setSaveErr(null);
+      setSaveRevision((r) => r + 1);
       onSaved?.(noteId, patch);
     },
     [repo, noteId, onSaved],
@@ -169,7 +173,8 @@ export function useNoteDraft({
   );
 
   return {
-    status,
+    status: loadedId === noteId ? status : ("loading" as const),
+    saveRevision,
     title,
     sermonDate,
     preacher,

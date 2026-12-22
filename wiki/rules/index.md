@@ -16,7 +16,7 @@
 | [editor-insert.md](editor-insert.md) | RULE-EDIT-001 ~ RULE-EDIT-018 | 참조 감지 → 문단 3분할 → 인용 블록 → 자동저장 · 인용 참조 교체 | `src/widgets/note-editor/**`, `src/features/scripture/insert/**` | 12/16 |
 | [note-persistence.md](note-persistence.md) | RULE-NOTE-001 ~ RULE-NOTE-008 | 로컬 SQLite 저장, id 생성, read-then-merge, 마이그레이션 | `src/entities/note/{model,api}/**` | 6/8 |
 | [search.md](search.md) | RULE-SEARCH-001 ~ RULE-SEARCH-007 | FTS 접두 검색, 대상은 제목·인용뿐 | `src/entities/note/api/sqlite-note-repo.ts` | 5/7 |
-| [bible-reader.md](bible-reader.md) | RULE-BIBLE-001 ~ RULE-BIBLE-007 | 리더 3-진입점, 탐색은 공유하고 위치 복원·삽입은 진입점마다 다름 | `src/widgets/scripture-browser/**` | 4/7 |
+| [bible-reader.md](bible-reader.md) | RULE-BIBLE-001 ~ RULE-BIBLE-007, RULE-BIBLE-008 | 세 진입점의 공통 탐색·인용 노트 조회, 진입점별 위치 복원·삽입 | `src/widgets/scripture-browser/**` | 7/8 |
 | [share-markdown.md](share-markdown.md) | RULE-MD-001 ~ RULE-MD-008 | `.md` 왕복에서 무엇이 보존되고 무엇이 사라지는가 | `src/entities/note/api/markdown-*.ts`, `src/features/note/{import,export}/**` | 6/8 |
 | [settings-theme.md](settings-theme.md) | RULE-SET-001 ~ RULE-SET-006 | 설정 파싱 엄격도, 색은 `variation` 하나로 결정 | `src/features/settings/change/**`, `src/shared/ui/**` | 4/6 |
 | [scripture-map.md](scripture-map.md) | RULE-MAP-001, RULE-MAP-004 | 노트의 본문·인용을 검토된 사건 범위에 연결, 전체 기록 조회 (데이터·로직·훅만, 화면 없음) | `src/features/scripture/map/**`, `src/pages/scripture-map/**`, `src/entities/note/api/sqlite-note-repo.ts` | 2/2 |

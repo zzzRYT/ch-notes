@@ -68,6 +68,8 @@ type CitationVerse = { book: string; chapter: number; verse: number; text: strin
 
 `book`은 성경 엔티티의 `BookCode`(예: `"Col"`)와 같은 문자열이지만 타입으로 묶지 않는다 — 노트 엔티티는 성경 엔티티를 import하지 않는다. 성경 엔티티의 `Verse`와 모양이 같아 구조적으로 호환된다. 계획 문서에 있던 `translation` 필드는 블록 단위의 `editionId`가 대신한다.
 
+성경에서 노트를 찾을 때는 `quote.verses`에 실제로 저장된 각 절의 `book`·`chapter`·`verse`만 연결 키로 쓴다. 범위의 중간 절도 포함하며, 같은 노트 안의 중복은 한 건이다. 대표 본문 `scripture`(생명양식), `ref`·`citedRefs` 문자열, 판본과 절 본문은 판별에 쓰지 않는다([RULE-BIBLE-008](../rules/bible-reader.md), [CONTRACT-NOTE-REPO](CONTRACT-NOTE-REPO.md)).
+
 ## Settings
 
 노트 엔티티가 아니라 `features/settings/change`가 소유한다. [`CONTRACT-SETTINGS-FILE`](CONTRACT-SETTINGS-FILE.md) 참조.

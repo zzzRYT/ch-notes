@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { BlockNode, Note } from "./types";
+import type { BlockNode, CitationVerse, Note } from "./types";
 
 export type NoteInput = {
   id?: string;
@@ -41,6 +41,9 @@ export type NoteRepo = {
   update(id: string, patch: NotePatch): Promise<void>;
   findById(id: string): Promise<Note | null>;
   listRecent(opts: { limit: number }): Promise<Note[]>;
+  listCitingNotes(
+    target: Pick<CitationVerse, "book" | "chapter" | "verse">,
+  ): Promise<Pick<Note, "id" | "title" | "createdAt">[]>;
   delete(id: string): Promise<Note | null>;
   restore(note: Note): Promise<void>;
   searchNotes(query: string): Promise<Note[]>;

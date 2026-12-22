@@ -9,6 +9,8 @@ import {
   Easing,
   useWindowDimensions,
 } from "react-native";
+import type { Verse } from "@/entities/scripture";
+import type { VerseNoteActions } from "./VerseNotes";
 import { useResponsiveLayout } from "@/shared/lib";
 import { ActionBannerHost, useTheme } from "@/shared/ui";
 import { BibleReader, type BrowserLevel } from "./BibleReader";
@@ -20,7 +22,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const ENTER_MS = 240;
 const EXIT_MS = 190;
 
-type Props = {
+type Props = VerseNoteActions & {
+  initialVerse?: Verse;
   visible: boolean;
   onClose: () => void;
   onInsertVerse: (ref: string) => void;
@@ -30,6 +33,9 @@ type Props = {
 export { type BrowserLevel };
 
 export function BibleBrowser({
+  initialVerse,
+  onOpenNote,
+  notesRevision,
   visible,
   onClose,
   onInsertVerse,
@@ -95,6 +101,9 @@ export function BibleBrowser({
         </Pressable>
       </View>
       <BibleReader
+        initialVerse={initialVerse}
+        onOpenNote={onOpenNote}
+        notesRevision={notesRevision}
         onInsertVerse={onInsertVerse}
         insertMode={insertMode}
         initialRef={initialRef}

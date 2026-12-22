@@ -14,3 +14,15 @@ export async function saveLive(
   const body = await editor.current?.readBody();
   await draft.flush(body ? { body } : undefined);
 }
+
+/** 다른 노트를 열 때는 본문을 확인할 수 없거나 저장에 실패하면 전환하지 않는다. */
+export async function saveBeforeSwitch(
+  draft: Pick<NoteDraft, "status" | "flush">,
+  editor: RefObject<NoteEditorHandle | null>,
+) {
+  if (draft.status === "idle" || draft.status === "missing") return;
+  if (draft.status !== "loaded") throw new Error("Note is not ready");
+  const body = await editor.current?.readBody();
+  if (!body) throw new Error("Editor is not ready");
+  await draft.flush({ body });
+}
