@@ -3,11 +3,11 @@ import { stripInlineMarks } from "./inline-marks";
 
 const DOW = ["주일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
 
-export type NoteGroup = {
+export type NoteGroup<T extends Note = Note> = {
   key: string;
   date: string;
   dow: string;
-  notes: Note[];
+  notes: T[];
 };
 
 function dayKey(ts: number): string {
@@ -30,17 +30,17 @@ function formatDow(ts: number): string {
   return DOW[d.getDay()] ?? "";
 }
 
-export function groupNotesByDay(
-  notes: ReadonlyArray<Note>,
-): ReadonlyArray<NoteGroup> {
-  const buckets = new Map<string, Note[]>();
+export function groupNotesByDay<T extends Note>(
+  notes: ReadonlyArray<T>,
+): ReadonlyArray<NoteGroup<T>> {
+  const buckets = new Map<string, T[]>();
   for (const n of notes) {
     const k = dayKey(n.createdAt);
     const arr = buckets.get(k);
     if (arr) arr.push(n);
     else buckets.set(k, [n]);
   }
-  const groups: NoteGroup[] = [];
+  const groups: NoteGroup<T>[] = [];
   for (const [key, items] of buckets.entries()) {
     items.sort((a, b) => b.createdAt - a.createdAt);
     const head = items[0]!;

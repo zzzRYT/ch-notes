@@ -5,10 +5,12 @@ import type {
   NotePatch,
   NoteRefSummary,
   NoteRepo,
+  NoteSearchHit,
 } from "../model/note-repo";
 import { withCitationEdition } from "../model/citation";
 import { makeId } from "../lib/make-id";
-import { addMissingNoteColumns } from "./migrate";
+import { bodyExcerpt, noteBodyText } from "../lib/body-text";
+import { addMissingNoteColumns, reindexNoteBodies } from "./migrate";
 
 // ⚠️ 같은 DDL이 `schema.sql`(테스트가 읽음)에도 있다. 함께 고친다(ADR-0006).
 export const NOTE_SCHEMA_SQL = `
@@ -37,16 +39,21 @@ END;
 CREATE TRIGGER IF NOT EXISTS notes_ad AFTER DELETE ON notes BEGIN
   DELETE FROM notes_fts WHERE id = old.id;
 END;
-CREATE TRIGGER IF NOT EXISTS notes_au AFTER UPDATE ON notes BEGIN
-  UPDATE notes_fts SET title = COALESCE(new.title,''), cited_refs = new.cited_refs
+-- body_text = '' 는 "아직 색인 안 됨" 표시다. 평문은 앱이 채우고, 본문이 바뀌면
+-- 여기서 비운다. 트리거는 DB에 남으므로 이전 번들이 고친 노트도 다음 실행 때 재색인된다.
+DROP TRIGGER IF EXISTS notes_au;
+CREATE TRIGGER notes_au AFTER UPDATE ON notes BEGIN
+  UPDATE notes_fts SET title = COALESCE(new.title,''), cited_refs = new.cited_refs,
+    body_text = CASE WHEN new.body_json = old.body_json THEN body_text ELSE '' END
   WHERE id = new.id;
 END;
 `;
 
-/** notes 스키마 생성 + 누락 컬럼 보강. 매 실행 멱등(ADR-0005). */
+/** notes 스키마 생성 + 누락 컬럼 보강 + 빈 본문 색인 채우기. 매 실행 멱등(ADR-0005). */
 export async function runNoteMigrations(db: DbAdapter): Promise<void> {
   await db.execAsync(NOTE_SCHEMA_SQL);
   await addMissingNoteColumns(db);
+  await reindexNoteBodies(db);
 }
 
 type Row = {
@@ -78,6 +85,23 @@ function rowToNote(r: Row): Note {
   };
 }
 
+/** 검색어를 띄어쓰기로 나누고 앞뒤 문장부호를 뗀다. 부호뿐인 조각은 버린다. */
+function searchTerms(query: string): string[] {
+  return query
+    .replace(/"/g, " ")
+    .split(/\s+/)
+    .map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
+    .filter(Boolean);
+}
+
+/**
+ * FTS5 질의. 단어마다 따옴표로 감싸 `:` `-` `(` `AND` 같은 질의 문법을 글자로만
+ * 읽게 하고(RULE-SEARCH-003), `*`는 마지막 단어에만 붙인다(RULE-SEARCH-002).
+ */
+function toFtsQuery(terms: readonly string[]): string {
+  return `${terms.map((t) => `"${t}"`).join(" ")}*`;
+}
+
 export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
   const findById = async (id: string): Promise<Note | null> => {
     const row = await db.getFirstAsync<Row>(
@@ -85,6 +109,20 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
       [id],
     );
     return row ? rowToNote(row) : null;
+  };
+
+  // 노트는 이미 저장됐으므로 색인 실패로 저장을 실패시키지 않는다 — body_text가
+  // ''로 남아 다음 실행 때 채워진다. 그새 본문이 또 바뀌었으면 낡은 글을 쓰지 않는다.
+  const indexBody = async (id: string, body: BlockNode[]): Promise<void> => {
+    try {
+      await db.runAsync(
+        `UPDATE notes_fts SET body_text = ?
+         WHERE id = ? AND EXISTS (SELECT 1 FROM notes WHERE id = ? AND body_json = ?)`,
+        [noteBodyText(body), id, id, JSON.stringify(body)],
+      );
+    } catch (e) {
+      console.warn("note body index failed", e);
+    }
   };
 
   return {
@@ -107,6 +145,7 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
           input.scripture ?? null,
         ],
       );
+      await indexBody(id, input.body);
       return id;
     },
 
@@ -136,6 +175,7 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
          WHERE id=?`,
         [next.title, next.body_json, next.cited_refs, next.sermon_date, next.preacher, next.location, next.scripture, next.updated_at, id],
       );
+      if (patch.body) await indexBody(id, patch.body);
     },
 
     findById,
@@ -172,6 +212,7 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
           note.scripture,
         ],
       );
+      await indexBody(note.id, note.body);
     },
 
     async listRefSummaries(): Promise<NoteRefSummary[]> {
@@ -189,20 +230,20 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
       }));
     },
 
-    async searchNotes(query: string): Promise<Note[]> {
-      const q = query.trim();
-      if (!q) return [];
-      // FTS5 input sanitize: 따옴표 제거 (구문 오류 방지)
-      const sanitized = q.replace(/["']/g, "");
-      if (!sanitized) return [];
+    async searchNotes(query: string): Promise<NoteSearchHit[]> {
+      const terms = searchTerms(query);
+      if (terms.length === 0) return [];
       const rows = await db.getAllAsync<Row>(
         `SELECT n.* FROM notes n
          JOIN notes_fts f ON f.id = n.id
          WHERE notes_fts MATCH ?
          ORDER BY n.created_at DESC LIMIT 200`,
-        [`${sanitized}*`],
+        [toFtsQuery(terms)],
       );
-      return rows.map(rowToNote);
+      return rows.map((r) => {
+        const note = rowToNote(r);
+        return { ...note, excerpt: bodyExcerpt(note.body, terms) };
+      });
     },
   };
 }

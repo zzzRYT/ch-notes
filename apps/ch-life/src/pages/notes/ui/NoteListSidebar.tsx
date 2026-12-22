@@ -5,9 +5,13 @@ import {
   groupNotesByDay,
   formatTime,
   noteTitleOrFallback,
+  useNoteRepo,
   type Note,
+  type NoteSearchHit,
 } from "@/entities/note";
 import { formatRef } from "@/entities/scripture";
+import { useNoteDeleteStore } from "@/features/note/delete";
+import { useNoteSearch } from "@/features/note/search";
 import { SwipeToDelete, useTheme } from "@/shared/ui";
 
 type Props = {
@@ -36,18 +40,15 @@ export function NoteListSidebar({
   const [query, setQuery] = useState("");
   const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return notes;
-    return notes.filter((n) => {
-      const title = noteTitleOrFallback(n).toLowerCase();
-      if (title.includes(q)) return true;
-      if (n.citedRefs.some((r) => r.toLowerCase().includes(q))) return true;
-      return false;
-    });
-  }, [notes, query]);
+  const { results } = useNoteSearch(useNoteRepo(), query, notes);
+  // 방금 지운 노트는 다시 검색되기 전이라도 결과에서 뺀다.
+  const deletedId = useNoteDeleteStore((s) => s.deletedNote?.id);
 
-  const groups = useMemo(() => groupNotesByDay(filtered), [filtered]);
+  const groups = useMemo(() => {
+    const items: readonly (Note & Partial<Pick<NoteSearchHit, "excerpt">>)[] =
+      results?.filter((n) => n.id !== deletedId) ?? notes;
+    return groupNotesByDay(items);
+  }, [results, deletedId, notes]);
 
   return (
     <View className="flex-1 border-r-hairline bg-paper border-rule">
@@ -100,7 +101,7 @@ export function NoteListSidebar({
           className="flex-1 py-1.5 text-ink text-label"
           value={query}
           onChangeText={setQuery}
-          placeholder="제목·인용 참조 검색"
+          placeholder="검색 — 제목, 본문, 인용"
           placeholderTextColorClassName="text-ink-3"
           autoCorrect={false}
           autoCapitalize="none"
@@ -142,7 +143,9 @@ export function NoteListSidebar({
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                    accessibilityLabel={title}
+                    accessibilityLabel={
+                      n.excerpt ? `${title}, ${n.excerpt}` : title
+                    }
                     accessibilityActions={[
                       { name: "delete", label: `${title} 노트 삭제` },
                     ]}
@@ -174,6 +177,14 @@ export function NoteListSidebar({
                         </>
                       )}
                     </View>
+                    {n.excerpt && (
+                      <Text
+                        className="text-ink-2 text-caption"
+                        numberOfLines={2}
+                      >
+                        {n.excerpt}
+                      </Text>
+                    )}
                   </Pressable>
                 </SwipeToDelete>
               );
@@ -182,7 +193,7 @@ export function NoteListSidebar({
         ))}
         {groups.length === 0 && (
           <Text className="text-label text-center pt-[30px] text-ink-3">
-            노트가 없습니다
+            {results ? "검색 결과 없음" : "노트가 없습니다"}
           </Text>
         )}
       </ScrollView>

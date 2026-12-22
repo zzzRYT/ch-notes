@@ -38,13 +38,13 @@ source:
 
 ```yaml
 id: POL-NOTE-003
-statement: 노트는 날짜별로 묶여 최신순으로 보이고, 제목과 인용한 구절로 찾을 수 있어야 한다.
+statement: 노트는 날짜별로 묶여 최신순으로 보이고, 제목·본문에 쓴 말·인용한 구절로 찾을 수 있어야 한다.
 confidence: 코드추론
 source:
   - apps/ch-life/src/entities/note/lib/group-notes.ts
   - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (searchNotes)
 ```
 
-목록은 작성일 기준으로 그룹핑되고 최신 날짜가 위에 온다. 검색은 **제목과 인용된 참조만** 대상으로 한다 — 본문 검색은 현재 동작하지 않으며, 이는 알려진 제약이다([`RULE-SEARCH-001`](../rules/search.md), [`ADR-0007`](../decisions/ADR-0007-fts-scope.md)).
+목록은 작성일 기준으로 그룹핑되고 최신 날짜가 위에 온다. 검색은 **제목, 사용자가 쓴 본문, 인용된 참조**를 대상으로 하고 폰과 태블릿이 같다. 인용한 성경 절의 본문은 대상이 아니다([`RULE-SEARCH-001`](../rules/search.md), [`ADR-0030`](../decisions/ADR-0030-note-body-index.md)).
 
 하위 규칙: [`RULE-SEARCH-*`](../rules/search.md), [`RULE-NOTE-004`, `RULE-NOTE-008`](../rules/note-persistence.md)
