@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { TextInput } from "react-native";
+import { KeyboardAvoidingView, TextInput } from "react-native";
 import { act, create } from "react-test-renderer";
 import { NoteLabels } from "../NoteLabels";
 
@@ -49,4 +49,14 @@ test("있는 이름을 고르거나 새로 적고, 추가를 안 눌러도 완�
   type("찬양");
   await press("완료");
   expect(changes.tags).toEqual(["새벽 기도", "찬양"]);
+});
+
+test("선택 창은 키보드를 피해 줄어드는 영역 안에 있다", async () => {
+  let tree!: ReturnType<typeof create>;
+  act(() => { tree = create(<Harness />); });
+  await act(async () => {
+    tree.root.findAllByProps({ accessibilityLabel: "태그 고르기" })[0]!.props.onPress();
+  });
+  const area = tree.root.findByType(KeyboardAvoidingView);
+  expect(area.findAllByProps({ accessibilityLabel: "완료" }).length).toBeGreaterThan(0);
 });

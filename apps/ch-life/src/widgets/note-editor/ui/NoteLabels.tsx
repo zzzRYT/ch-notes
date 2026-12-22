@@ -1,5 +1,14 @@
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { normalizeLabel, normalizeTags, type LabelCount } from "@/entities/note";
 import { Button, SettingRow } from "@/shared/ui";
 
@@ -93,59 +102,64 @@ export function NoteLabels(props: NoteLabelsProps) {
         animationType="fade"
         onRequestClose={close}
       >
-        {/* 키보드에 가리지 않도록 위쪽에 띄운다. */}
-        <View
-          className="flex-1 bg-black/35 items-center px-6 pt-16"
-          accessibilityViewIsModal
+        {/* 키보드가 차지한 만큼 창을 줄인다 — iPad 가로에서는 위쪽에 띄워도 목록과 "완료"가 가렸다. */}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          {open && (
-            <View className="w-full max-w-[420px] max-h-[55%] rounded-16 p-4 gap-3 bg-paper">
-              <Text accessibilityRole="header" className="text-title font-bold text-ink">
-                {TITLE[open]}
-              </Text>
-              <View className="flex-row items-center gap-2">
-                <TextInput
-                  className="flex-1 min-h-touch px-3 py-2 rounded-10 bg-chip-bg text-body text-ink"
-                  value={text}
-                  onChangeText={setText}
-                  onSubmitEditing={add}
-                  submitBehavior="submit"
-                  returnKeyType="done"
-                  maxLength={30}
-                  placeholder={`새 ${TITLE[open]} 이름`}
-                  placeholderTextColorClassName="text-ink-3"
-                  accessibilityLabel={`새 ${TITLE[open]} 이름`}
-                />
-                <Button label="추가" onPress={add} />
+          <View
+            className="flex-1 bg-black/35 items-center px-6 pt-16 pb-4"
+            accessibilityViewIsModal
+          >
+            {open && (
+              <View className="w-full max-w-[420px] max-h-full rounded-16 p-4 gap-3 bg-paper">
+                <Text accessibilityRole="header" className="text-title font-bold text-ink">
+                  {TITLE[open]}
+                </Text>
+                <View className="flex-row items-center gap-2">
+                  <TextInput
+                    className="flex-1 min-h-touch px-3 py-2 rounded-10 bg-chip-bg text-body text-ink"
+                    value={text}
+                    onChangeText={setText}
+                    onSubmitEditing={add}
+                    submitBehavior="submit"
+                    returnKeyType="done"
+                    maxLength={30}
+                    placeholder={`새 ${TITLE[open]} 이름`}
+                    placeholderTextColorClassName="text-ink-3"
+                    accessibilityLabel={`새 ${TITLE[open]} 이름`}
+                  />
+                  <Button label="추가" onPress={add} />
+                </View>
+                <ScrollView
+                  contentContainerClassName="gap-2"
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {open === "notebook" && (
+                    <SettingRow
+                      label="노트북 없음"
+                      selected={!props.notebook}
+                      onPress={() => {
+                        props.onChangeNotebook(null);
+                        setText("");
+                        setOpen(null);
+                      }}
+                    />
+                  )}
+                  {choices.map((name) => (
+                    <SettingRow
+                      key={name}
+                      label={name}
+                      selected={selected.includes(name)}
+                      onPress={() => toggle(name)}
+                    />
+                  ))}
+                </ScrollView>
+                <Button label="완료" onPress={close} />
               </View>
-              <ScrollView
-                contentContainerClassName="gap-2"
-                keyboardShouldPersistTaps="handled"
-              >
-                {open === "notebook" && (
-                  <SettingRow
-                    label="노트북 없음"
-                    selected={!props.notebook}
-                    onPress={() => {
-                      props.onChangeNotebook(null);
-                      setText("");
-                      setOpen(null);
-                    }}
-                  />
-                )}
-                {choices.map((name) => (
-                  <SettingRow
-                    key={name}
-                    label={name}
-                    selected={selected.includes(name)}
-                    onPress={() => toggle(name)}
-                  />
-                ))}
-              </ScrollView>
-              <Button label="완료" onPress={close} />
-            </View>
-          )}
-        </View>
+            )}
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
