@@ -1,7 +1,7 @@
-# ADR-0031 · 설교 녹음은 파일 시스템에만 두고, ADTS로 받아 m4a로 담는다
+# ADR-0032 · 설교 녹음은 파일 시스템에만 두고, ADTS로 받아 m4a로 담는다
 
 ```yaml
-id: ADR-0031
+id: ADR-0032
 status: accepted
 statement: 설교 녹음은 기기 문서 디렉터리의 recordings/<노트 id>/에만 저장하고 DB를 바꾸지 않는다. 녹음은 ADTS AAC로 받아 끝날 때 앱 코드가 m4a로 다시 담는다. 문단과의 연결은 BlockNode의 선택 필드 at 하나다.
 confidence: 기록됨

@@ -296,7 +296,7 @@
 
 ## 10. 설교 녹음
 
-**먼저 읽는다** — RULE-AUDIO-001 · RULE-AUDIO-002 · RULE-AUDIO-003 · RULE-AUDIO-004 · RULE-AUDIO-005 · [ADR-0031](decisions/ADR-0031-sermon-recording.md)
+**먼저 읽는다** — RULE-AUDIO-001 · RULE-AUDIO-002 · RULE-AUDIO-003 · RULE-AUDIO-004 · RULE-AUDIO-005 · [ADR-0032](decisions/ADR-0032-sermon-recording.md)
 
 **코드** `src/features/note/record/**` · `src/widgets/note-editor/lib/{audio-bridge,rich-doc}.ts` · `src/app/_layout.tsx` · `app.config.ts`
 **테스트** `src/features/note/record/model/__tests__/{files,adts-to-m4a}.test.ts` · `src/widgets/note-editor/lib/__tests__/audio-bridge.test.ts`

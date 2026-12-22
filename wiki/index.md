@@ -231,7 +231,7 @@
 | [`ADR-0029`](decisions/ADR-0029-firebase-analytics.md) | 기록됨 | 네이티브 빌드에 Firebase Analytics(GA4)를 넣어 익명 사용 통계를 수집한다. 노트·성경 인용 등 사용자 콘텐츠는 보내지 않고, 광고 식별자(IDFA)는 쓰지 않는다. 계정·서버·동기화가 없다는 나머지 ADR-0012는 그대로다. |
 | [`ADR-0030`](decisions/ADR-0030-note-body-index.md) | 기록됨 | 사용자가 쓴 본문의 평문을 notes_fts.body_text에 채워 검색한다. 평문은 앱 코드가 쓰고, 트리거는 본문이 바뀔 때 body_text를 빈 문자열로 되돌린다. 매 실행의 마이그레이션은 body_text가 빈 노트만 골라 채운다. 폰과 태블릿은 같은 저장소 검색을 쓴다. |
 | [`ADR-0031`](decisions/ADR-0031-note-list-options.md) | 기록됨 | 작성일 최신순을 기본으로 유지하고 수정일 최신순과 설교자 필터를 목록·검색에 함께 적용한다. 날짜 그룹과 시각도 같은 기준을 쓴다. |
-| [`ADR-0031`](decisions/ADR-0031-sermon-recording.md) | 기록됨 | 설교 녹음은 기기 문서 디렉터리의 recordings/<노트 id>/에만 저장하고 DB를 바꾸지 않는다. 녹음은 ADTS AAC로 받아 끝날 때 앱 코드가 m4a로 다시 담는다. 문단과의 연결은 BlockNode의 선택 필드 at 하나다. |
+| [`ADR-0032`](decisions/ADR-0032-sermon-recording.md) | 기록됨 | 설교 녹음은 기기 문서 디렉터리의 recordings/<노트 id>/에만 저장하고 DB를 바꾸지 않는다. 녹음은 ADTS AAC로 받아 끝날 때 앱 코드가 m4a로 다시 담는다. 문단과의 연결은 BlockNode의 선택 필드 at 하나다. |
 
 ## 정본이 아닌 것
 

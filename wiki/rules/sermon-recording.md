@@ -1,6 +1,6 @@
 # RULE-AUDIO — 설교 녹음과 문단 연결
 
-상위 정책: [`POL-NOTE-001`](../policy/POL-NOTE.md) · [`POL-PRIVACY-001`](../policy/POL-PRIVACY.md) · [`POL-RELEASE-003`](../policy/POL-RELEASE.md). 결정은 [`ADR-0031`](../decisions/ADR-0031-sermon-recording.md).
+상위 정책: [`POL-NOTE-001`](../policy/POL-NOTE.md) · [`POL-PRIVACY-001`](../policy/POL-PRIVACY.md) · [`POL-RELEASE-003`](../policy/POL-RELEASE.md). 결정은 [`ADR-0032`](../decisions/ADR-0032-sermon-recording.md).
 
 ---
 
@@ -55,7 +55,7 @@ verified_by:
   - manual: 실기기 한글 자판으로 녹음 중에 받아 적기 — 자모가 끊기지 않는지 확인
 confidence: 기록됨
 source:
-  - wiki/decisions/ADR-0031-sermon-recording.md
+  - wiki/decisions/ADR-0032-sermon-recording.md
 ```
 
 ## RULE-AUDIO-004 · 녹음은 중단·노트 삭제로 잃지 않고 고아로 남지 않는다
@@ -75,7 +75,7 @@ verified_by:
   - test: apps/ch-life/src/features/note/record/model/__tests__/adts-to-m4a.test.ts#중간에 끊긴 녹음은 온전한 프레임까지만 담는다
 confidence: 기록됨
 source:
-  - wiki/decisions/ADR-0031-sermon-recording.md
+  - wiki/decisions/ADR-0032-sermon-recording.md
 ```
 
 ## RULE-AUDIO-005 · 녹음은 기기 밖으로 나가지 않는다
@@ -92,5 +92,5 @@ verified_by:
   - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/audio-bridge.test.ts#마크다운 내보내기에는 녹음 위치가 들어가지 않는다
 confidence: 기록됨
 source:
-  - wiki/decisions/ADR-0031-sermon-recording.md
+  - wiki/decisions/ADR-0032-sermon-recording.md
 ```
