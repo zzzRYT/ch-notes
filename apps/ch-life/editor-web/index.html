@@ -136,6 +136,12 @@
       .ProseMirror u {
         text-decoration: underline;
       }
+      /* 형광펜 — 반투명 노랑 하나가 밝은 테마와 다크에 모두 통한다. 글자는 흐린 색
+         (인용문) 안에서도 본문 색으로 올려 대비를 지킨다. */
+      .ProseMirror mark {
+        background: rgba(255, 214, 0, 0.4);
+        color: var(--rt-ink);
+      }
 
       /* Task list (checkbox) */
       .ProseMirror ul[data-type="taskList"] {

@@ -98,7 +98,7 @@ const lines = () => docToBlocks(json()).map((b) => (b.type === "quote" ? b.ref :
 
 test("스키마에는 저장할 수 있는 서식만 있다", () => {
   open();
-  expect(Object.keys(editor.schema.marks).sort()).toEqual(["bold", "italic", "underline"]);
+  expect(Object.keys(editor.schema.marks).sort()).toEqual(["bold", "highlight", "italic", "underline"]);
   expect(Object.keys(editor.schema.nodes).sort()).toEqual(
     ["blockquote", "bulletList", "doc", "hardBreak", "heading", "listItem", "paragraph", "taskItem", "taskList", "text", VERSE_NODE].sort(),
   );
@@ -107,7 +107,7 @@ test("스키마에는 저장할 수 있는 서식만 있다", () => {
 describe("툴바", () => {
   test("노출하는 버튼", () => {
     expect(TOOLBAR_ITEMS.map((i) => i.label)).toEqual([
-      "굵게", "기울임", "밑줄", "제목 1", "제목 2", "제목 3", "글머리 목록", "할 일", "인용문", "실행 취소", "다시 실행",
+      "굵게", "기울임", "밑줄", "형광펜", "제목 1", "제목 2", "제목 3", "글머리 목록", "할 일", "인용문", "실행 취소", "다시 실행",
     ]);
   });
 
@@ -133,6 +133,17 @@ describe("툴바", () => {
     expect(docToBlocks(json())).toEqual([{ type: "paragraph", text: "++**_주님의_**++ 은혜" }]);
     const [first] = (reopened() as PMDoc).content![0]!.content!;
     expect(first!.marks!.map((m) => m.type).sort()).toEqual(["bold", "italic", "underline"]);
+  });
+
+  test("형광펜은 다른 강조와 겹쳐 저장하고, 다시 누르면 꺼진다", () => {
+    open(p("주님의 은혜"));
+    editor.commands.setTextSelection({ from: 1, to: 4 });
+    for (const l of ["굵게", "형광펜"]) item(l).press(bridge());
+    expect(docToBlocks(json())).toEqual([{ type: "paragraph", text: "\u2062**주님의**\u2064 은혜" }]);
+    expectSurvivesReopen();
+    item("형광펜").press(bridge());
+    expect(state().isHighlightActive).toBe(false);
+    expect(docToBlocks(json())).toEqual([{ type: "paragraph", text: "**주님의** 은혜" }]);
   });
 
   test("체크한 할 일이 유지된다", () => {
@@ -277,7 +288,8 @@ describe("목록 편집", () => {
 
 describe("붙여넣기", () => {
   test.each<[string, string, object[]]>([
-    ["취소선·링크·코드·형광", '<p><s>가</s><a href="https://x.y">나</a><code>다</code><mark>라</mark><span style="color:red">마</span></p>', [{ type: "paragraph", text: "가나다라마" }]],
+    ["취소선·링크·코드·글자색", '<p><s>가</s><a href="https://x.y">나</a><code>다</code><span style="color:red">마</span></p>', [{ type: "paragraph", text: "가나다마" }]],
+    ["형광은 유지", '<p><mark style="background-color:red">라</mark></p>', [{ type: "paragraph", text: "\u2062라\u2064" }]],
     ["지원 강조는 유지", "<p><b>가</b><i>나</i><u>다</u></p>", [{ type: "paragraph", text: "**가**_나_++다++" }]],
     ["번호 목록 → 글머리", '<ol start="3"><li>가</li><li>나</li></ol>', [{ type: "bullet", text: "가" }, { type: "bullet", text: "나" }]],
     ["H4–H6 → 문단", "<h4>가</h4><h5>나</h5><h6>다</h6>", ["가", "나", "다"].map((text) => ({ type: "paragraph", text }))],
