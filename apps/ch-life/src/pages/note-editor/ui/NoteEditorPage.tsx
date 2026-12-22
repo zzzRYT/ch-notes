@@ -171,6 +171,7 @@ function EditorContent({ initialVerse, onVisit }: {
       ) : (
         <NoteEditor
           ref={editorRef}
+          noteId={id}
           body={body}
           onChangeBody={draft.setBody}
           header={

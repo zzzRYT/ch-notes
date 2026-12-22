@@ -20,6 +20,7 @@
 | `src/widgets/scripture-browser/**`, `src/pages/bible-reader/**`, `src/pages/notes/ui/BiblePanel.tsx` | [성경 리더](#6-성경-리더) |
 | `src/shared/ui/**`, `src/features/settings/change/**`, `src/pages/notes/**`, `src/pages/settings/**` | [UI·테마·레이아웃](#7-ui테마레이아웃접근성) |
 | `src/global.css`, `src/theme.colors.css`, `metro.config.js`, `docs/design-system/figma-plugin/**` | [디자인 시스템·Figma](#7-1-디자인-시스템figma) |
+| `src/features/note/record/**`, `src/widgets/note-editor/lib/audio-bridge.ts` | [설교 녹음](#10-설교-녹음) |
 | `app.config.ts`, `eas.json`, `.github/workflows/**`, `src/features/app-update/notice/**`, `src/shared/config/version.ts`, `website/app-version.json` | [릴리스·개발 하네스](#8-릴리스개발-하네스) |
 | `src/features/scripture/map/**`, `src/pages/scripture-map/**` | [말씀 지도](#9-말씀-지도) |
 | `src/**` 폴더를 새로 만들거나 옮길 때, `eslint.config.js`의 경계 규칙 | [구조·레이어](#0-구조레이어) |
@@ -292,6 +293,24 @@
 - 시대는 **사건의 시대**다. 책의 구약/신약 분류로 장소를 정하지 않는다.
 - 같은 좌표의 두 시대 장소(`jerusalem-temple-kingdom`·`jerusalem-temple-ministry`)는 좌표를 흩뜨리지 않는다. 시대가 달라도 좌표를 옮기지 않는다.
 - `source`에 OpenBible 외 출처를 인용하면 그 이용 조건을 앱에서 고지해야 한다. 고지 화면이 아직 없으므로 지금은 OpenBible(CC BY 4.0) 근거만 쓴다.
+
+---
+
+## 10. 설교 녹음
+
+**먼저 읽는다** — RULE-AUDIO-001 · RULE-AUDIO-002 · RULE-AUDIO-003 · RULE-AUDIO-004 · RULE-AUDIO-005 · [ADR-0031](decisions/ADR-0031-sermon-recording.md)
+
+**코드** `src/features/note/record/**` · `src/widgets/note-editor/lib/{audio-bridge,rich-doc}.ts` · `src/app/_layout.tsx` · `app.config.ts`
+**테스트** `src/features/note/record/model/__tests__/{files,adts-to-m4a}.test.ts` · `src/widgets/note-editor/lib/__tests__/audio-bridge.test.ts`
+
+**같은 변경에서 함께 고친다**
+1. `audio-bridge.ts`를 고치면 `pnpm editor:build`.
+2. 저장 위치를 바꾸면 `app.config.ts`의 백업 제외 규칙과 `docs/legal/privacy-policy.md`도.
+
+**함정**
+- `expo-audio`를 정적 import하지 않는다 — 모듈이 없는 설치본에서 앱이 죽는다(RULE-AUDIO-001).
+- 녹음 중에 `setAudioModeAsync({ allowsRecording: false })`를 부르면 iOS 녹음이 멈춘다.
+- Android는 `shouldPlayInBackground: false`면 화면을 끌 때 녹음을 일시정지한다.
 
 ---
 

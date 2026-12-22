@@ -30,6 +30,7 @@
 | [ADR-0003](ADR-0003-sqlite-markdown-hybrid.md) | 안은 SQLite, 밖은 노트별 마크다운 | 저장 계층과 공유 포맷 중 한쪽만 볼 때 | 기록됨 |
 | [ADR-0007](ADR-0007-fts-scope.md) | ~~검색 색인은 제목과 인용까지만~~ (ADR-0030이 대체) | 본문 색인이 비어 있던 이유를 찾을 때 | **확인필요** |
 | [ADR-0030](ADR-0030-note-body-index.md) | 본문도 색인하고, 빈 `body_text`를 "아직 색인 안 됨"으로 읽는다 | 검색 범위·FTS 트리거·재색인을 바꿀 때 | 기록됨 |
+| [ADR-0031](ADR-0031-sermon-recording.md) | 설교 녹음은 파일 시스템에만 두고, ADTS로 받아 m4a로 담는다 | 녹음 형식·저장 위치·문단 연결을 바꿀 때 | 기록됨 |
 | [ADR-0005](ADR-0005-idempotent-migration.md) | 버전 없는 멱등 마이그레이션 | `notes`에 컬럼을 추가할 때 | 기록됨 (이유 미기록) |
 | [ADR-0006](ADR-0006-duplicated-schema.md) | 스키마 DDL 이중 기록을 감수한다 | `schema.sql` / `NOTE_SCHEMA_SQL` 중 하나만 고치려 할 때 | **확인필요** |
 | [ADR-0008](ADR-0008-created-at-ordering.md) | 정렬 기준은 `updated_at`이 아니라 `created_at` | 목록·그룹핑·검색 정렬을 바꿀 때 | **확인필요** |

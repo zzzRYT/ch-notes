@@ -37,7 +37,9 @@ type Note = {
 ## BlockNode
 
 ```ts
-type BlockNode =
+type AudioAt = { rec: string; ms: number };   // 녹음 id(시작 epoch ms)와 그 안의 위치
+
+type BlockNode =        // quote를 뺀 블록은 모두 선택 필드 at?: AudioAt를 가질 수 있다
   | { type: "paragraph";  text: string }
   | { type: "heading";    level: 1 | 2 | 3; text: string }
   | { type: "bullet";     text: string }
@@ -52,6 +54,8 @@ type BlockNode =
 - **이 타입이 담지 못하는 서식은 에디터에도 없다**([`RULE-EDIT-019`](../rules/editor-insert.md)) — 링크·취소선·코드·번호 목록·제목 4–6·들여쓰기. 여기에 타입을 더하면 `editor-bridges.ts`의 스키마, `rich-doc.ts`의 변환, 툴바를 함께 연다.
 - `blockquote`의 `text`에서 `\n` 하나는 에디터 문단 하나의 경계다.
 - **인용 블록은 `makeQuoteBlock(ref, verses, editionId)`로만 만든다**(`citation.ts`). 예외는 마크다운 파서 하나다([`drift.md`](../drift.md) B14).
+
+- `at`은 녹음 중에 새로 쓴 블록에만 있다([`RULE-AUDIO-003`](../rules/sermon-recording.md)). 추가 필드라 옛 번들은 무시하고, 마크다운에는 싣지 않는다. 가리키는 녹음이 지워졌으면 화면에 아무것도 띄우지 않는다.
 
 ## Citation Snapshot — `quote`와 `editionId`
 
