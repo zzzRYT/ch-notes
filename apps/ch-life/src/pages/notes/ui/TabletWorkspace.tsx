@@ -317,6 +317,8 @@ export function TabletWorkspace() {
             onChangeBody={draft.setBody}
             header={
               <SermonMetaHeader
+                key={selectedId}
+                listPreacherNames={repo.listPreacherNames}
                 title={title}
                 sermonDate={sermonDate}
                 preacher={preacher}

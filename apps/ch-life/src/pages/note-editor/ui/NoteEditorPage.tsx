@@ -147,6 +147,7 @@ export function NoteEditorPage() {
           onChangeBody={draft.setBody}
           header={
             <SermonMetaHeader
+              listPreacherNames={repo.listPreacherNames}
               title={title}
               sermonDate={sermonDate}
               preacher={preacher}

@@ -238,6 +238,40 @@ describe("note-repo", () => {
   });
 });
 
+describe("note-repo listPreacherNames", () => {
+  it("빈 값은 빼고 공백과 중복을 정리하되 원본은 보존한다", async () => {
+    const repo = setup();
+    const input = { body: [], citedRefs: [] };
+    for (const preacher of [null, "", " \t\n "]) {
+      await repo.create({ ...input, preacher });
+    }
+    expect(await repo.listPreacherNames()).toEqual([]);
+
+    const raw = "  김하늘\t  목사  ";
+    const id = await repo.create({ ...input, preacher: raw });
+    await repo.create({ ...input, preacher: "김하늘 목사" });
+    const before = await repo.findById(id);
+    expect(await repo.listPreacherNames()).toEqual(["김하늘 목사"]);
+    expect(await repo.findById(id)).toEqual(before);
+    expect(before?.preacher).toBe(raw);
+  });
+
+  it("최근 200편 밖의 이름도 포함하고 가장 최근에 쓴 이름부터 보여준다", async () => {
+    const repo = setup();
+    const input = { body: [], citedRefs: [] };
+    const id = await repo.create({ ...input, preacher: "김하늘" });
+    const first = (await repo.findById(id))!;
+    for (let i = 1; i <= 201; i++) {
+      await repo.restore({
+        ...first, id: `n${i}`, createdAt: first.createdAt + i, preacher: "이사랑",
+      });
+    }
+    expect(await repo.listPreacherNames()).toEqual(["이사랑", "김하늘"]);
+    await repo.delete(id);
+    expect(await repo.listPreacherNames()).toEqual(["이사랑"]);
+  });
+});
+
 describe("note-repo listRefSummaries", () => {
   const body = [{ type: "paragraph" as const, text: "" }];
 

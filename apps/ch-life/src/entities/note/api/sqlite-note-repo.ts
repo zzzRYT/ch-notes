@@ -188,6 +188,19 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
       return rows.map(rowToNote);
     },
 
+    async listPreacherNames(): Promise<string[]> {
+      const rows = await db.getAllAsync<{ preacher: string }>(
+        `SELECT preacher FROM notes WHERE preacher IS NOT NULL
+         GROUP BY preacher ORDER BY MAX(created_at) DESC, preacher`,
+      );
+      const names = new Set<string>();
+      for (const { preacher } of rows) {
+        const name = preacher.trim().replace(/\s+/g, " ");
+        if (name) names.add(name);
+      }
+      return [...names];
+    },
+
     async delete(id: string): Promise<Note | null> {
       const note = await findById(id);
       if (!note) return null;

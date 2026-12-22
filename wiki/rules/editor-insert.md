@@ -242,29 +242,41 @@ source:
 
 구분자를 숨기지 않는다는 [`ADR-0026`](../decisions/ADR-0026-visible-inline-delimiters.md)은 앱에 연결되지 않은 네이티브 에디터의 결정이다([`drift.md`](../drift.md) B32).
 
-## RULE-EDIT-011 · 메타 헤더 이동 순서
+## RULE-EDIT-011 · 메타 헤더 이동 순서와 설교자 후보
 
 ```yaml
 id: RULE-EDIT-011
 policy: POL-NOTE-002
 requirement: MUST
-statement: 설교 메타 필드는 제목 → 날짜 → 설교자 → 장소 → 생명양식 순으로 Return 키로 이동하고, 마지막 필드에서 Return을 누르면 본문 첫 문단으로 포커스가 넘어간다.
+statement: 폰과 태블릿에서 설교자는 직접 입력하거나 기존 노트의 이름을 선택한다. Return은 후보를 선택하지 않고 제목 → 날짜 → 설교자 → 장소 → 생명양식 순으로 이동한다. 폰은 마지막 칸에서 본문 시작으로 이동한다.
 implemented_by:
   - apps/ch-life/src/widgets/note-editor/lib/field-nav.ts
+  - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (listPreacherNames)
+  - apps/ch-life/src/widgets/note-editor/model/useNoteDraft.ts (setPreacher)
+  - apps/ch-life/src/pages/note-editor/ui/NoteEditorPage.tsx
+  - apps/ch-life/src/pages/notes/ui/TabletWorkspace.tsx
   - apps/ch-life/src/widgets/note-editor/ui/SermonMetaHeader.tsx
   - apps/ch-life/src/widgets/note-editor/ui/DatePickerModal.tsx
 verified_by:
   - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/field-nav.test.ts
   - test: apps/ch-life/src/widgets/note-editor/ui/__tests__/SermonMetaHeader.test.tsx
-  - manual: 외장 키보드(Android·iPad)에서 제목 칸 Tab → 날짜 → 달력 버튼 → 설교자 → 장소 → 생명양식 → 본문, Shift+Tab 역순
+  - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts#note-repo listPreacherNames
+  - manual: 폰과 태블릿에서 큰 글씨로 후보 줄바꿈 확인, 키보드가 열린 채 한 번 탭해 선택한 뒤 Return으로 장소 이동, 다시 열어 저장값 확인
+  - manual: VoiceOver로 설교자 입력 안내와 각 후보의 이름·버튼 역할을 확인하고 이중 탭으로 선택
+  - manual: 외장 키보드(Android·iPad)에서 제목 칸 Tab → 날짜 → 달력 버튼 → 설교자 → 장소 → 생명양식, Shift+Tab 역순
   - manual: 달력 버튼에서 Enter/Space → 달력 열림 → 방향키/Tab·Enter로 날짜 선택 또는 Esc로 닫기 → 포커스가 날짜 칸으로 복귀
 confidence: 기록됨
 source:
   - docs/plans/2026-05-24-sermon-meta-header.md Task 8, Task 10
   - https://github.com/zzzRYT/ch-notes/issues/131
+  - https://github.com/zzzRYT/ch-notes/issues/87
 ```
 
-외장 키보드나 소프트 키보드의 "다음" 키만으로 헤더 다섯 칸을 지나 본문까지 갈 수 있어야 한다는 요구다. 본문 진입 대상은 `body`에서 **첫 번째 문단 블록**이며, 문단이 하나도 없으면(`-1`) 아무 일도 하지 않는다.
+폰에서는 마지막 칸의 Return이 WebView의 `editor.focus('start')`를 호출한다. 태블릿은 마지막 칸에서 본문으로 포커스를 넘기지 않는다([drift B7](../drift.md)).
+
+설교자 칸에 포커스가 오면 [`listPreacherNames()`](../contracts/CONTRACT-NOTE-REPO.md)로 후보를 한 번 읽는다. 빈 칸에는 최근 이름을, 입력 중에는 앞뒤 공백과 연속 공백을 정리한 입력이 포함된 이름을 대소문자 구분 없이 최대 3개 보여준다. 현재 입력과 완전히 같은 이름은 뺀다. 조회에 실패하거나 일치하는 이름이 없으면 후보 없이 직접 입력한다.
+
+후보 버튼을 누르면 현재 노트의 설교자만 직접 입력과 같은 `setPreacher`로 바꿔 자동저장한다. 후보는 닫히고 포커스는 그대로여서 이어서 수정하거나 Return으로 장소로 이동할 수 있다. 포커스를 벗어나면 늦게 끝나는 조회도 무시한다.
 
 메타 헤더는 스크롤 콘텐츠 상단에 놓여 본문과 함께 스크롤되어 올라간다 — 고정 헤더가 아니다.
 
@@ -296,7 +308,7 @@ source:
 
 날짜를 **타임스탬프가 아니라 달력 문자열로** 저장하는 이유는 타임존 이동 시 날짜가 하루 밀리는 것을 막기 위해서다(계획 문서에 "타임존 안전한 달력 문자열"로 명시).
 
-달력 모달로 고른 값은 타이핑 중인 값을 이긴다. 그렇지 않으면 이후 blur가 낡은 입력으로 선택을 덮어쓴다(코드 주석).
+날짜에서 설교자로 이동할 때도 날짜 입력을 먼저 확정한다. 달력 모달로 고른 값은 타이핑 중인 값을 이긴다. 그렇지 않으면 이후 blur가 낡은 입력으로 선택을 덮어쓴다(코드 주석).
 
 ## RULE-EDIT-013 · 생명양식은 실제 본문이 있을 때만 확인 표시
 
@@ -318,7 +330,7 @@ source:
 
 검증은 참조 형식이 아니라 **본문이 실제로 조회되는지**로 한다. 실패해도 막지 않는다 — `요한계시록 전체`처럼 자유 형식으로 적는 경우를 허용하기 위해서다. 체크 표시는 "확인됨"이지 "올바름"이 아니다.
 
-생명양식은 본문 중 인용(`citedRefs`)과 별개의 필드이며, 검색 색인에 들어가지 않는다(계획 문서에서 YAGNI로 명시적 제외).
+설교자 후보 선택은 생명양식 입력과 확인 표시를 바꾸지 않는다. 생명양식은 본문 중 인용(`citedRefs`)과 별개의 필드이며, 검색 색인에 들어가지 않는다(계획 문서에서 YAGNI로 명시적 제외).
 
 ## RULE-EDIT-014 · 인용을 눌러 참조를 바꾼다
 

@@ -44,6 +44,8 @@ export type NoteRepo = {
   update(id: string, patch: NotePatch): Promise<void>;
   findById(id: string): Promise<Note | null>;
   listRecent(opts: { limit: number }): Promise<Note[]>;
+  /** 전체 노트에서 공백을 정리한 고유 설교자 이름을 최근 작성순으로 반환한다. */
+  listPreacherNames(): Promise<string[]>;
   delete(id: string): Promise<Note | null>;
   restore(note: Note): Promise<void>;
   searchNotes(query: string): Promise<NoteSearchHit[]>;

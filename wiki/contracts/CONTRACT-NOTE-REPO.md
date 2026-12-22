@@ -3,7 +3,7 @@
 ```yaml
 id: CONTRACT-NOTE-REPO
 policy: POL-NOTE-001
-statement: 화면은 SQL을 직접 쓰지 않고 NoteRepo 인터페이스의 여덟 함수만 사용한다. 인터페이스는 entities/note/model에, SQLite 구현은 entities/note/api에 있고, 구현 인스턴스는 app/_layout.tsx(Composition Root)가 만들어 NoteRepoProvider로 넘긴다. 구현은 DbAdapter에만 의존해 프로덕션(expo-sqlite)과 테스트(better-sqlite3)에서 같은 코드로 동작한다.
+statement: 화면은 SQL을 직접 쓰지 않고 NoteRepo 인터페이스만 사용한다. 인터페이스는 entities/note/model에, SQLite 구현은 entities/note/api에 있고, 구현 인스턴스는 app/_layout.tsx(Composition Root)가 만들어 NoteRepoProvider로 넘긴다. 구현은 DbAdapter에만 의존해 프로덕션(expo-sqlite)과 테스트(better-sqlite3)에서 같은 코드로 동작한다.
 implemented_by:
   - apps/ch-life/src/entities/note/model/note-repo.ts (NoteRepo · NoteRepoProvider · useNoteRepo)
   - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (makeSqliteNoteRepo)
@@ -12,6 +12,7 @@ implemented_by:
 verified_by:
   - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts
   - test: apps/ch-life/src/entities/note/api/__tests__/note-repo-search.test.ts
+  - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts#note-repo listPreacherNames
   - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts#note-repo listRefSummaries
 confidence: 코드추론
 ```
@@ -24,6 +25,7 @@ confidence: 코드추론
 | `update(id, patch)` | read-then-merge. `null`=비움 / 생략=유지. 없는 id면 `throw`. `updated_at` 자동 갱신 ([`RULE-NOTE-002`](../rules/note-persistence.md)) |
 | `findById(id)` | 없으면 `null` |
 | `listRecent({limit})` | `created_at DESC` ([`RULE-NOTE-004`](../rules/note-persistence.md)) |
+| `listPreacherNames()` | 모든 노트에서 `preacher`만 읽는다. 이름별 가장 최근 노트의 `created_at` 내림차순으로 앞뒤 공백을 없애고 연속 공백을 한 칸으로 줄인 뒤 빈 값과 중복을 제외한다. 200건 제한이 없고 저장된 값은 그대로 둔다([RULE-EDIT-011](../rules/editor-insert.md)). |
 | `delete(id)` | 지우기 전 노트를 읽어 **스냅샷을 반환**한다. 없으면 `null` ([`RULE-NOTE-007`](../rules/note-persistence.md)) |
 | `restore(note)` | 스냅샷을 통째로 INSERT. **id·`created_at`을 보존**하므로 `create`와 다르다 ([`RULE-NOTE-007`](../rules/note-persistence.md)) |
 | `searchNotes(q)` | FTS 접두 매칭, 최대 200건. 결과는 `NoteSearchHit` = `Note` + `excerpt`(본문이 일치한 자리 주변 글, 아니면 `null`) ([`RULE-SEARCH-*`](../rules/search.md)) |
