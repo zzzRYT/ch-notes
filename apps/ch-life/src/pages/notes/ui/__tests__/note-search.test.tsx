@@ -39,6 +39,9 @@ jest.mock("@/widgets/note-editor", () => ({
 }));
 jest.mock("../BiblePanel", () => ({ BiblePanel: () => null }));
 
+// CI의 cold cache에서는 첫 렌더가 기본 5초를 넘고, 끊긴 act()가 뒤 테스트까지 깨뜨린다.
+jest.setTimeout(20_000);
+
 const note = (id: string, title: string): Note => ({
   id, title, body: [], createdAt: 1, updatedAt: 1, citedRefs: [],
   sermonDate: null, preacher: null, location: null, scripture: null,
