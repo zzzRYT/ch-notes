@@ -16,7 +16,7 @@ const base: Note = {
   sermonDate: null,
   preacher: null,
   location: null,
-  scripture: null,
+  scripture: null, notebook: null, tags: [],
 };
 
 function noteOn(iso: string, overrides: Partial<Note> = {}): Note {

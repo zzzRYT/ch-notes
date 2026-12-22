@@ -31,6 +31,7 @@
 | [`POL-NOTE-001`](policy/POL-NOTE.md) | — | — | 기록됨 | 새 노트는 한 번의 탭으로 즉시 열려 바로 입력 가능해야 하고, 저장은 사용자가 의식하지 않아도 자동으로 이루어져야 한다. |
 | [`POL-NOTE-002`](policy/POL-NOTE.md) | — | — | 기록됨 | 노트 상단에 설교 제목·날짜·설교자·장소·생명양식(대표 본문)을 항상 보이는 형태로 기록할 수 있어야 한다. |
 | [`POL-NOTE-003`](policy/POL-NOTE.md) | — | — | 코드추론 | 폰과 태블릿에서 노트를 설교자별로 모아 보고, 작성일이나 수정일 최신순으로 읽고, 제목·쓴 본문·인용한 구절로 찾을 수 있어야 한다. |
+| [`POL-NOTE-004`](policy/POL-NOTE.md) | — | — | 기록됨 | 노트는 노트북 하나에 넣거나 넣지 않을 수 있고 태그를 여러 개 붙일 수 있어야 하며, 목록에서 그 이름으로 걸러 볼 수 있어야 한다. |
 | [`POL-PORT-001`](policy/POL-PORTABILITY.md) | — | — | 기록됨 | 노트 한 개는 언제든 표준 Markdown 파일로 내보낼 수 있어야 하고, 그 파일은 다른 마크다운 앱에서 열려야 하며, 다시 가져와도 내용이 보존되어야 한다. |
 | [`POL-PRIVACY-001`](policy/POL-PRIVACY.md) | MUST NOT | waiver | 기록됨 | 앱은 사용자 콘텐츠(노트·인용·설정)와 식별 정보를 외부로 전송하지 않는다. 계정도 서버도 없다. 예외는 Firebase Analytics의 익명 통계(자동 수집 + 화면 조회 screen_view)뿐이다(ADR-0029). |
 | [`POL-RELEASE-001`](policy/POL-RELEASE.md) | MUST | 자동 | 기록됨 | OTA 업데이트는 CI(타입체크·린트·테스트)가 통과한 커밋에서만 발행되고, 사용자에게 닿는 production 채널은 release 가지에서만 낸다. 네이티브 변경은 OTA로 전달할 수 없으므로 새 빌드를 낸다. |
@@ -87,6 +88,7 @@
 | [`RULE-NOTE-006`](rules/note-persistence.md) | MAY | 수동 | 기록됨 | 새 노트 버튼을 누르면 빈 문단 하나를 가진 노트가 즉시 DB에 생성된다. 사용자가 아무것도 쓰지 않고 나가도 그 빈 노트는 남는다. |
 | [`RULE-NOTE-007`](rules/note-persistence.md) | MUST | 자동 | 기록됨 | 노트는 목록 스와이프·에디터·태블릿 세 경로에서 삭제할 수 있다. 에디터 삭제는 확인 후 실행하고 기존 목록 화면으로 돌아간다. delete는 지우기 전에 노트 전체를 스냅샷으로 반환하고, 그 스냅샷으로 되돌리는 undo 경로가 제공된다. "실행 취소" 배너는 10초 유지된다. 되돌리기는 id와 created_at까지 원본 그대로 복원한다. |
 | [`RULE-NOTE-008`](rules/note-persistence.md) | MUST | 자동 | 코드추론 | 목록은 선택한 작성일 또는 수정일의 로컬 날짜로 묶는다. 그룹과 그룹 안의 노트 모두 최신순이며 카드의 시각도 같은 필드를 쓴다. |
+| [`RULE-NOTE-009`](rules/note-persistence.md) | MUST | 자동 | 기록됨 | 노트북은 notes.notebook의 이름 하나(없으면 NULL), 태그는 notes.tags의 JSON 문자열 배열이다. 이름은 앞뒤 공백을 없애고 연속 공백을 한 칸으로 줄여 저장하며 빈 값과 중복 태그는 버린다. update에서 생략하면 유지하고, 삭제 되돌리기는 분류까지 복원한다. 목록·검색은 설교자·노트북·태그 조건을 모두 만족하는 노트만 돌려준다. |
 
 ### 검색 — [`rules/search.md`](rules/search.md)
 
@@ -107,9 +109,9 @@
 | ID | 요구 | 증거 | 근거 | 내용 |
 |---|---|---|---|---|
 | [`RULE-MD-001`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | 내보내기는 현재 노트 하나를 YYYY-MM-DD-{제목슬러그 또는 id뒷자리}.md 파일로 만들어 OS 공유 시트에 넘긴다. |
-| [`RULE-MD-002`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | id/createdAt/updatedAt/citedRefs/schemaVersion은 항상 쓰고, title·sermonDate·preacher·location·scripture는 값이 있을 때만 키를 만든다. |
+| [`RULE-MD-002`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | id/createdAt/updatedAt/citedRefs/schemaVersion은 항상 쓰고, title·sermonDate·preacher·location·scripture·notebook·tags는 값이 있을 때만 키를 만든다. |
 | [`RULE-MD-003`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | 성경 인용 블록은 첫 줄이 "> **{참조}** (KRV)"인 blockquote로 직렬화한다. 이 머리줄이 없는 blockquote는 사용자가 쓴 일반 인용으로 복원한다. |
-| [`RULE-MD-004`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | DB → 마크다운 → DB 왕복 후 id·제목·설교 메타·블록 구조·인용 참조가 보존된다. |
+| [`RULE-MD-004`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | DB → 마크다운 → DB 왕복 후 id·제목·설교 메타·노트북·태그·블록 구조·인용 참조가 보존된다. 분류가 없는 파일도 읽으며, 그런 파일로 덮어써도 지금 분류는 남는다. |
 | [`RULE-MD-005`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | frontmatter가 없거나 일부만 있는 파일도 노트로 받는다. id가 없으면 새로 발급하고, citedRefs가 없으면 본문 인용 블록에서 추출하며, 따옴표 없는 날짜(YAML Date)는 달력 문자열로 정규화한다. |
 | [`RULE-MD-006`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | 가져오는 노트의 id가 기존 노트와 같을 때만 덮어쓰기 / 새 id로 추가 / 건너뛰기를 묻는다. 겹치지 않으면 묻지 않고 그대로 삽입한다. |
 | [`RULE-MD-007`](rules/share-markdown.md) | 현상 서술 | — | 코드추론 | 내보낼 때 schemaVersion: 1을 기록하지만, 가져올 때 그 값을 검사하지 않는다. 버전이 달라도 거부하지 않는다. |

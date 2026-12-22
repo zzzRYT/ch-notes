@@ -14,12 +14,12 @@ export function useNoteSearch(repo: NoteRepo, notes: readonly Note[]) {
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<NoteListOptions>({});
   const [results, setResults] = useState<ListItem[] | null>(null);
-  const { sortBy = "createdAt", preacher } = options;
+  const { sortBy = "createdAt", preacher, notebook, tag } = options;
   const q = query.trim();
 
   // notes가 바뀌면 저장·삭제·복원·가져오기 뒤의 전체 DB에서 다시 찾는다.
   useEffect(() => {
-    if (!q && !preacher && sortBy === "createdAt") {
+    if (!q && !preacher && !notebook && !tag && sortBy === "createdAt") {
       setResults(null);
       return;
     }
@@ -41,13 +41,13 @@ export function useNoteSearch(repo: NoteRepo, notes: readonly Note[]) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [repo, q, notes, options, preacher, sortBy]);
+  }, [repo, q, notes, options, preacher, notebook, tag, sortBy]);
 
   // 태블릿의 편집용 캐시에는 200건 밖의 현재 노트가 하나 더 있을 수 있다.
   const data = useMemo(() => results ?? notes.slice(0, 200), [results, notes]);
   return {
     query, setQuery, options, setOptions, sortBy, setResults,
-    isFiltered: Boolean(q || preacher),
+    isFiltered: Boolean(q || preacher || notebook || tag),
     count: data.length,
     groups: useMemo(() => groupNotesByDay<ListItem>(data, sortBy), [data, sortBy]),
   };

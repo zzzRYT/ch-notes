@@ -129,7 +129,7 @@
 
 ## 4. 검색
 
-**먼저 읽는다** — POL-NOTE-003 · RULE-SEARCH-001 · RULE-SEARCH-008 · RULE-SEARCH-003 · RULE-SEARCH-005 · RULE-SEARCH-002 · RULE-SEARCH-006 · RULE-SEARCH-007 · RULE-SEARCH-009 · RULE-NOTE-004 · RULE-NOTE-008 · [ADR-0031](decisions/ADR-0031-note-list-options.md) · [ADR-0030](decisions/ADR-0030-note-body-index.md) · [ADR-0008](decisions/ADR-0008-created-at-ordering.md)
+**먼저 읽는다** — POL-NOTE-003 · POL-NOTE-004 · RULE-NOTE-009 · RULE-SEARCH-001 · RULE-SEARCH-008 · RULE-SEARCH-003 · RULE-SEARCH-005 · RULE-SEARCH-002 · RULE-SEARCH-006 · RULE-SEARCH-007 · RULE-SEARCH-009 · RULE-NOTE-004 · RULE-NOTE-008 · [ADR-0031](decisions/ADR-0031-note-list-options.md) · [ADR-0030](decisions/ADR-0030-note-body-index.md) · [ADR-0008](decisions/ADR-0008-created-at-ordering.md)
 
 **코드** `src/entities/note/api/sqlite-note-repo.ts`(`searchNotes`·`indexBody`) · `src/entities/note/lib/body-text.ts`(평문·미리보기) · `src/entities/note/api/migrate.ts`(`reindexNoteBodies`) · `src/entities/note/api/schema.sql`(FTS 트리거) · `src/features/note/search/model/useNoteSearch.ts` · `src/pages/notes/ui/NoteListOptions.tsx`(공용) · `src/pages/notes/ui/NotesPage.tsx`(폰) · `src/pages/notes/ui/{TabletWorkspace,NoteListSidebar}.tsx`(태블릿)
 **테스트** `src/entities/note/api/__tests__/{note-repo-search,body-search}.test.ts` · `src/features/note/import/model/__tests__/import-note.test.ts` · `src/pages/notes/ui/__tests__/note-search.test.tsx` (9/9)

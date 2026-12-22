@@ -7,7 +7,7 @@ it("열람·반복 저장은 수정일을 바꾸지 않고 편집과 가져오�
   jest.useFakeTimers();
   const note: Note = {
     id: "a", title: "제목", createdAt: 1, updatedAt: 2, body: [], citedRefs: [],
-    preacher: null, location: null, scripture: null, sermonDate: null,
+    preacher: null, location: null, scripture: null, notebook: null, tags: [], sermonDate: null,
   };
   const update = jest.fn();
   const repo = { update, findById: async () => note } as unknown as NoteRepo;

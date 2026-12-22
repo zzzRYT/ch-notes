@@ -11,6 +11,7 @@ import { AppHeader, HeaderBack, HeaderIconButton } from '@/shared/ui';
 import {
   EditorSkeleton,
   NoteEditor,
+  NoteLabels,
   SermonMetaHeader,
   saveBeforeSwitch,
   saveLive,
@@ -69,6 +70,8 @@ function EditorContent({ initialVerse, onVisit }: {
     preacher,
     location,
     scripture,
+    notebook,
+    tags,
     saveErr,
     setSaveErr,
     flush: flushAutoSave,
@@ -175,20 +178,30 @@ function EditorContent({ initialVerse, onVisit }: {
           body={body}
           onChangeBody={draft.setBody}
           header={
-            <SermonMetaHeader
-              listPreacherNames={repo.listPreacherNames}
-              title={title}
-              sermonDate={sermonDate}
-              preacher={preacher}
-              location={location}
-              scripture={scripture}
-              onChangeTitle={draft.setTitle}
-              onChangeSermonDate={draft.setSermonDate}
-              onChangePreacher={draft.setPreacher}
-              onChangeLocation={draft.setLocation}
-              onChangeScripture={draft.setScripture}
-              onSubmitLast={() => editorRef.current?.focusFirstParagraph()}
-            />
+            <>
+              <SermonMetaHeader
+                listPreacherNames={repo.listPreacherNames}
+                title={title}
+                sermonDate={sermonDate}
+                preacher={preacher}
+                location={location}
+                scripture={scripture}
+                onChangeTitle={draft.setTitle}
+                onChangeSermonDate={draft.setSermonDate}
+                onChangePreacher={draft.setPreacher}
+                onChangeLocation={draft.setLocation}
+                onChangeScripture={draft.setScripture}
+                onSubmitLast={() => editorRef.current?.focusFirstParagraph()}
+              />
+              <NoteLabels
+                notebook={notebook}
+                tags={tags}
+                listNotebooks={repo.listNotebooks}
+                listTags={repo.listTags}
+                onChangeNotebook={draft.setNotebook}
+                onChangeTags={draft.setTags}
+              />
+            </>
           }
         />
       )}

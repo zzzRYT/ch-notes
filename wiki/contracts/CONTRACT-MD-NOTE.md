@@ -31,6 +31,9 @@ sermonDate: '2026-05-17'
 preacher: 홍길동 목사
 location: 본당
 scripture: 요 3:16
+notebook: 주일 설교
+tags:
+  - 감사
 ---
 
 오늘 본문은
@@ -57,6 +60,8 @@ scripture: 요 3:16
 **이 형식은 인용의 `editionId`를 싣지 않는다.** 내보내기는 블록의 `editionId`를 버리고 `(KRV)` 헤더만 쓰며, 가져오기는 그 헤더를 번들 판본(`LEGACY_CITATION_EDITION_ID`)으로 읽는다([`CONTRACT-DOMAIN-NOTE`](CONTRACT-DOMAIN-NOTE.md)). 판본이 둘 이상이 되면 헤더 문법을 늘리고 `schemaVersion`을 올려야 한다 — 지금은 판본이 하나라 손실이 없다.
 
 `markdownToNote(md, { resolveRef })`는 참조 해석기를 **주입받는다.** 인용 헤더의 `{ref}`를 책·장·절로 푸는 것은 성경 엔티티의 일이고, 노트 엔티티는 성경 엔티티를 import하지 않는다([`ADR-0024`](../decisions/ADR-0024-fsd-ddd-architecture.md)). 가져오기 기능(`features/note/import`)이 `parseRef`를 넘긴다.
+
+`notebook`(문자열)과 `tags`(문자열 배열)는 선택 필드다. 없으면 분류 없이 읽고, 같은 id를 덮어쓸 때는 지금 분류를 유지한다. 손으로 쓴 `tags: 감사` 같은 값 하나도 받는다. 이 필드를 모르는 옛 번들은 무시한다.
 
 ## 블록 ↔ 마크다운 대응
 

@@ -59,4 +59,6 @@ export type Note = {
   preacher: string | null;
   location: string | null;
   scripture: string | null;
+  notebook: string | null;
+  tags: string[];
 };

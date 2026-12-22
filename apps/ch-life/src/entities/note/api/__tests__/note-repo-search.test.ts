@@ -63,7 +63,7 @@ describe("searchNotes", () => {
     const repo = setup();
     const seed = {
       title: "주일", body: [], citedRefs: [], preacher: "김 목사",
-      scripture: null, location: null, sermonDate: null,
+      scripture: null, notebook: null, tags: [], location: null, sermonDate: null,
     };
     const raw = "  김\t  목사  ";
     await repo.restore({ ...seed, id: "old", preacher: raw, createdAt: 1, updatedAt: 500 });

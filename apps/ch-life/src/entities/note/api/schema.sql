@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS notes (
   sermon_date TEXT,
   preacher    TEXT,
   location    TEXT,
-  scripture   TEXT
+  scripture   TEXT,
+  notebook    TEXT,
+  tags        TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE INDEX IF NOT EXISTS idx_notes_created_at ON notes(created_at DESC);

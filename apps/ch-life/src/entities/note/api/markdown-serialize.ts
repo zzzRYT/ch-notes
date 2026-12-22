@@ -45,6 +45,8 @@ type Frontmatter = {
   preacher?: string;
   location?: string;
   scripture?: string;
+  notebook?: string;
+  tags?: string[];
 };
 
 export function noteToMarkdown(note: Note): string {
@@ -62,6 +64,8 @@ export function noteToMarkdown(note: Note): string {
   if (note.preacher) data.preacher = note.preacher;
   if (note.location) data.location = note.location;
   if (note.scripture) data.scripture = note.scripture;
+  if (note.notebook) data.notebook = note.notebook;
+  if (note.tags.length) data.tags = note.tags;
 
   return matter.stringify(body, data);
 }
