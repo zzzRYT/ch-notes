@@ -222,8 +222,11 @@ statement: 굵게·기울임·밑줄은 별도 스팬 모델이 아니라 블록
 implemented_by:
   - apps/ch-life/src/entities/note/model/types.ts (InlineMark)
   - apps/ch-life/src/entities/note/lib/inline-marks.ts
+  - apps/ch-life/src/widgets/note-editor/lib/rich-doc.ts (에디터 문서 ↔ 저장 텍스트)
 verified_by:
   - test: apps/ch-life/src/entities/note/lib/__tests__/inline-marks.test.ts
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/rich-doc.test.ts
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#강조 세 개를 겹쳐도 유지된다
 confidence: 기록됨
 source:
   - apps/ch-life/src/entities/note/model/types.ts 주석 (스팬 모델을 피한 이유)
@@ -233,7 +236,11 @@ source:
 
 대가: 사용자가 본문에 문자 그대로 `**`를 쓰면 강조로 해석된다. 이스케이프 수단은 없다.
 
-입력은 키보드 위 서식 툴바로 한다([`RULE-EDIT-015`](#rule-edit-015--서식-툴바는-선택-영역을-구분자로-감싼다)). 편집 중에도 구분자는 **숨기지 않고** 보여준다 — 화면의 문자열과 저장 문자열이 글자 단위로 같아서 선택 위치를 변환할 필요가 없다([`ADR-0026`](../decisions/ADR-0026-visible-inline-delimiters.md)). 기울임(`_…_`)은 저장·내보내기·가져오기는 되지만 **화면에 기울어져 보이지 않는다**(한글 글꼴에 기울임 자형이 없고, 번들 글꼴이 없어 라틴 글자도 iOS에서 기울지 않았다). 짝이 없는 구분자(`snake_case`의 `_`)는 강조로 해석하지 않는다(`tokenizeInlineMarks`).
+구분자 글자가 든 평문도 같다 — `a_b_c`를 치거나 붙여넣으면 다시 열 때 `b`가 기울임이 되고 `_` 두 개가 사라진다. 저장 형식의 한계라 이 형식을 유지하는 한 남는다.
+
+**WebView 에디터(현재 앱).** 입력은 키보드 위 서식 툴바([`RULE-EDIT-015`](#rule-edit-015--서식-툴바는-저장되는-서식만-보인다)), `**굵게**`·`_기울임_`·`++밑줄++` 입력 단축, Cmd+B/I/U로 한다. 편집 중에는 구분자가 보이지 않고 실제 서식으로 보인다. 저장할 때 `inlineToMarkdown`이 구분자를 붙이고, 열 때 `markdownToInline`이 걷어낸다. 짝이 없는 구분자(`snake_case`의 `_`)는 강조로 해석하지 않는다.
+
+구분자를 숨기지 않는다는 [`ADR-0026`](../decisions/ADR-0026-visible-inline-delimiters.md)은 앱에 연결되지 않은 네이티브 에디터의 결정이다([`drift.md`](../drift.md) B32).
 
 ## RULE-EDIT-011 · 메타 헤더 이동 순서
 
@@ -344,65 +351,62 @@ confidence: 기록됨
 - 인용 **삭제** 버튼은 없다. 지우는 길은 여전히 RULE-EDIT-004 하나다.
 - 판본(`editionId`)은 번들 판본으로 새로 찍힌다. 판본을 고르는 UI는 없다.
 
-## RULE-EDIT-015 · 서식 툴바는 선택 영역을 구분자로 감싼다
+## RULE-EDIT-015 · 서식 툴바는 저장되는 서식만 보인다
 
 ```yaml
 id: RULE-EDIT-015
 policy: POL-NOTE-001
 requirement: MUST
-statement: 본문 문단에 포커스가 있으면 키보드 위에 굵게·밑줄·글머리 목록 버튼이 뜬다(기울임 버튼은 없다). 강조 버튼은 선택 영역을 해당 구분자로 감싸고, 이미 감싸져 있으면 벗긴다. 선택이 없으면 빈 구분자 쌍을 넣어 캐럿을 그 안에 두고, 켜진 강조의 닫는 구분자 바로 앞이면 캐럿을 그 뒤로 옮긴다(강조 끄기). 캐럿 위치에서 켜져 있는 강조는 버튼이 켜진 모양으로 보인다.
+statement: 본문에 포커스가 있고 키보드가 떠 있으면 키보드 위에 굵게·기울임·밑줄·제목 1–3·글머리 목록·할 일·인용문·실행 취소·다시 실행·키보드 닫기 버튼이 뜬다. 서식 버튼으로 적용한 것은 모두 저장하고 다시 열어도 그대로다. 저장하지 못하는 서식(링크·취소선·코드·번호 목록·제목 4–6·들여쓰기)의 버튼은 없다. 모든 버튼은 한국어 접근성 라벨과 켜짐·사용 불가 상태를 가진다.
 implemented_by:
-  - apps/ch-life/src/entities/note/lib/inline-marks.ts (toggleInlineMark, marksAt, tokenizeInlineMarks)
-  - apps/ch-life/src/widgets/note-editor/ui/NoteEditor.tsx (FormatToolbar)
-  - apps/ch-life/src/widgets/note-editor/ui/ParagraphInput.tsx (applyMark, renderInlineRuns)
+  - apps/ch-life/src/widgets/note-editor/lib/toolbar-items.ts (버튼 목록)
+  - apps/ch-life/src/widgets/note-editor/ui/EditorToolbar.tsx
+  - apps/ch-life/src/widgets/note-editor/ui/RichNoteEditor.tsx
 verified_by:
-  - test: apps/ch-life/src/entities/note/lib/__tests__/inline-marks.test.ts#toggleInlineMark
-  - manual: 단어를 선택하고 굵게 → 굵게 보이고 다시 누르면 풀린다. 선택 없이 굵게 → 입력 → 굵게 → 입력하면 앞은 굵게, 뒤는 보통 (iOS 시뮬레이터 13 mini, 2026-09-26)
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#툴바
+  - test: apps/ch-life/src/widgets/note-editor/ui/__tests__/EditorToolbar.test.tsx
+  - manual: 버튼마다 적용 → 나갔다 다시 열기 → 유지, 가로 스크롤로 끝 버튼까지 닿기, 키보드 닫기, VoiceOver·TalkBack이 읽는 이름 (미확인 — 실기기 필요)
 confidence: 기록됨
 source:
-  - docs/reverse-planning/spirit-notes.md §9 E1
+  - https://github.com/zzzRYT/ch-notes/issues/85
 ```
 
-Spirit Notes 역기획(§6)에서 가져온 동작이다. 다만 "켜 두고 타이핑"(typing attribute)은 흉내 내지 않는다 — 선택 없이 누르면 `**|**`처럼 빈 쌍이 들어가 그 안에 치는 방식이다. 구분자가 보이므로 사용자가 무엇이 일어났는지 볼 수 있다.
+2026-12-22 이전에는 tentap의 `DEFAULT_TOOLBAR_ITEMS`를 그대로 써서, 링크·취소선·코드·번호 목록·제목 4–6을 눌러 적용할 수 있지만 다시 열면 사라졌다(#85). 버튼만 빼지 않고 스키마에서도 뺀다([`RULE-EDIT-019`](#rule-edit-019--에디터는-저장할-수-있는-서식만-담는다)).
 
-**기울임 버튼을 뺀 이유.** 시뮬레이터에서 `_…_` 구간이 한글·라틴 모두 기울지 않았다. 앱은 글꼴을 번들하지 않아(`font-body`는 CSS 스택 문자열) iOS가 시스템 글꼴로 대체하고, 한글 시스템 글꼴에는 기울임 자형이 없다. 눌러도 변화가 없는 버튼은 어르신 사용자에게 고장으로 보인다.
+- tentap `Toolbar`를 쓰지 않는 이유는 둘이다. 버튼에 접근성 라벨을 넣을 길이 없고, 제목 메뉴(`HEADING_ITEMS`)에 H4–H6이 고정돼 있다.
+- 버튼을 더하려면 `TOOLBAR_ITEMS`에 더한다. 켜짐 상태가 있는 버튼은 왕복 테스트가 자동으로 붙는다.
+- 버튼은 44pt다. 화면보다 길어 가로로 스크롤되고, 키보드 닫기는 오른쪽 끝에 고정된다.
+- 하드웨어 키보드만 쓰는 동안(소프트 키보드 없음)에는 뜨지 않는다. tentap 툴바와 같은 조건이다.
 
-툴바는 `react-native-keyboard-controller`의 `KeyboardStickyView`다(이미 쓰는 의존성, OTA 가능). 버튼은 44pt 이상이다.
+**네이티브 에디터(앱에 연결되지 않음 — [`drift.md`](../drift.md) B32).** `NoteEditor.tsx`의 `FormatToolbar`는 선택 영역을 구분자로 감싸는 방식이고 기울임 버튼이 없다. 순수 로직은 `inline-marks.test.ts`가 지킨다.
 
-## RULE-EDIT-016 · 글머리 목록은 한 줄 한 블록이다
+## RULE-EDIT-016 · 글머리·할 일은 한 항목이 한 블록이다
 
 ```yaml
 id: RULE-EDIT-016
 policy: POL-NOTE-001
 requirement: MUST
-statement: 목록 버튼은 캐럿이 있는 줄 하나만 글머리(bullet) 블록으로 떼어 내고, 글머리에서 다시 누르면 문단으로 되돌린다. 글머리에서 Return은 다음 글머리를 만들고, 빈 글머리에서 Return은 목록을 끝내 그 자리를 빈 문단으로 바꾼다. 글머리 맨 앞 backspace는 글머리를 문단으로 바꾼다. 글머리 안에서 참조가 확정되면 앞부분은 글머리로 남고 뒷부분은 문단이 된다.
+statement: 글머리·할 일의 항목은 문단 하나만 담고 들여쓰기가 없다. 항목에서 Return은 다음 항목을 만들고, 빈 항목에서 Return은 목록을 끝내 빈 문단으로 나온다. 항목 맨 앞 backspace는 앞 항목과 글자를 합치고, 첫 항목이면 문단으로 바꾼다. Tab은 들여쓰지 않는다. 항목 안에서 참조가 확정되면 앞부분은 항목으로 남고 뒷부분은 문단이 된다.
 implemented_by:
-  - apps/ch-life/src/widgets/note-editor/lib/list-blocks.ts
-  - apps/ch-life/src/widgets/note-editor/ui/NoteEditor.tsx (applyListEdit, handleNewline, handleBackspaceAtStart)
-  - apps/ch-life/src/features/scripture/insert/model/split-paragraph.ts
-  - apps/ch-life/src/widgets/note-editor/lib/verse-insert.ts (WebView 에디터의 글머리·할 일 안 확정)
+  - apps/ch-life/src/widgets/note-editor/lib/editor-bridges.ts (flatItem)
+  - apps/ch-life/src/widgets/note-editor/lib/rich-doc.ts (항목 ↔ bullet·todo 블록)
+  - apps/ch-life/src/widgets/note-editor/lib/verse-insert.ts (글머리·할 일 안 확정)
 verified_by:
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#목록 편집
   - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/verse-insert.test.ts
-  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/list-blocks.test.ts#toggleBullet
-  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/list-blocks.test.ts#splitBulletLines
-  - test: apps/ch-life/src/features/scripture/insert/model/__tests__/split-paragraph.test.ts
-  - manual: 목록 전환·Return·빈 항목 Return·맨 앞 backspace, 앱 재실행 후 유지 (iOS 시뮬레이터 13 mini·iPad Pro 13, 2026-09-26)
 confidence: 기록됨
 source:
   - docs/reverse-planning/spirit-notes.md §9 E2
+  - https://github.com/zzzRYT/ch-notes/issues/85
 ```
 
-문단 블록은 여러 줄을 담지만 글머리는 한 줄이다 — 마크다운 `- 텍스트`가 한 줄이기 때문이다([`CONTRACT-MD-NOTE`](../contracts/CONTRACT-MD-NOTE.md)). 그래서 글머리 입력칸은 개행을 받으면 스스로 늘어나지 않고 본문을 줄 단위 블록으로 쪼갠다(여러 줄 붙여넣기도 같다).
+저장 모델에 들여쓰기가 없다. 전에는 Tab·들여쓰기 버튼·붙여넣기로 중첩 목록이 만들어져 보였지만 다시 열면 평평해졌다. 이제 처음부터 평평하게 보인다.
 
-블록 수가 바뀌는 편집(목록, 인용 삽입)은 에디터의 **세대 번호를 올려 입력칸을 모두 다시 마운트한다.** 입력칸은 인덱스로 키가 잡혀 있고 포커스 중에는 바깥 텍스트를 무시하므로, 그대로 두면 쪼개진 문단이 옛 글자를 계속 보여 준다. 인용 삽입도 같은 이유로 세대를 올린다 — 전에는 아래에 블록이 더 있으면 `idx + 2` 자리 입력칸이 이미 마운트되어 있어 캐럿이 인용 아래로 가지 않았다([`RULE-EDIT-003`](#rule-edit-003--삽입-후-캐럿은-인용-다음-문단), 시뮬레이터에서 재현·수정 확인).
+**항목 안에서 참조를 확정하면.** 글머리·할 일 항목 안에서 참조가 확정되면 앞부분은 원래 항목으로 남고, 인용 카드가 최상위로 나오고, 뒷부분은 문단이 된다(저장 결과: `bullet|todo` → `quote` → `paragraph`). 항목이 여러 개인 목록의 **가운데 항목**에서 확정하면 **목록이 둘로 갈라진다** — 위쪽 목록은 앞 항목들 + 앞부분, 아래쪽 목록은 뒷부분 항목을 문단으로 꺼낸 나머지 항목들이다(첫 항목만 문단이 되고 나머지는 목록으로 남는다). 항목 맨 앞에서 확정하면 빈 항목이 카드 앞에 남고, 맨 끝이면 카드 뒤에 빈 문단이 생겨 캐럿이 거기로 간다.
 
-목록 버튼은 에디터가 들고 있는 활성 입력칸의 글자(`ActiveInputState.text`)로 줄을 나눈다. 이 값은 선택 이벤트에서도 갱신되므로 **렌더 상태가 아니라 `textRef`에서 읽어야 한다** — 선택 이벤트는 그 키 입력의 리렌더보다 먼저 와서, 상태로 채우면 한 글자 늦는다. iPad 시뮬레이터에서 한글을 치자마자 목록을 누르면 마지막 음절이 사라지는 것으로 재현·수정했다.
+**네이티브 에디터(앱에 연결되지 않음 — [`drift.md`](../drift.md) B32).** 같은 규칙을 `list-blocks.ts`·`split-paragraph.ts`가 블록 배열 위에서 구현하고, `list-blocks.test.ts`·`split-paragraph.test.ts`가 지킨다. 맨 앞 backspace는 첫 항목이 아니어도 문단으로 바꾸는 점이 다르다.
 
-⚠️ 다시 마운트하는 순간(목록 편집·인용 삽입) 입력칸이 포커스를 잃었다가 다음 프레임에 되찾는다. 그 사이의 키 입력은 사라질 수 있고(시뮬레이터에서 키를 몰아 보낼 때 재현), 실기기에서 소프트웨어 키보드가 잠깐 내려갔다 올라오는지는 **확인이 필요하다.**
-
-**WebView 에디터(현재 앱)에서의 같은 동작.** 글머리·할 일 항목 안에서 참조가 확정되면 앞부분은 원래 항목으로 남고, 인용 카드가 최상위로 나오고, 뒷부분은 문단이 된다(저장 결과: `bullet|todo` → `quote` → `paragraph`). 항목이 여러 개인 목록의 **가운데 항목**에서 확정하면 **목록이 둘로 갈라진다** — 위쪽 목록은 앞 항목들 + 앞부분, 아래쪽 목록은 뒷부분 항목을 문단으로 꺼낸 나머지 항목들이다(첫 항목만 문단이 되고 나머지는 목록으로 남는다). 항목 맨 앞에서 확정하면 빈 항목이 카드 앞에 남고, 맨 끝이면 카드 뒤에 빈 문단이 생겨 캐럿이 거기로 간다.
-
-번호 목록·들여쓰기·체크리스트는 만들지 않았다.
+번호 목록은 만들지 않았다.
 
 ## RULE-EDIT-017 · doc-ready가 안 오면 에러 UI를 보여준다
 
@@ -458,3 +462,42 @@ source:
 ⚠️ 저장이 계속 실패하면 이 화면을 떠날 방법이 없다(오류 배너만 보이고 "저장하지 않고 나가기"가 없다). 탈출구를 둘지는 정해지지 않았다.
 
 ⚠️ `readBody`는 떠나는 순간 `editor.getJSON()`을 호출한다. iOS 한글 조합 중 이 호출이 조합 중인 글자를 삼키는지는 **확인하지 못했다.**
+
+## RULE-EDIT-019 · 에디터는 저장할 수 있는 서식만 담는다
+
+```yaml
+id: RULE-EDIT-019
+policy: POL-NOTE-001
+requirement: MUST
+statement: WebView 에디터의 스키마에는 BlockNode와 인라인 강조로 저장되는 서식만 있다. 저장하지 못하는 서식은 툴바·입력 단축·하드웨어 단축키·붙여넣기 어느 길로도 화면에 나타나지 않으며, 그때 글자는 지우지 않고 지원하는 모양으로 바꿔 남긴다.
+implemented_by:
+  - apps/ch-life/src/widgets/note-editor/lib/editor-bridges.ts
+  - apps/ch-life/editor-web/AdvancedEditor.tsx
+  - apps/ch-life/editor-web/extensions.ts (HardwareFormatKeys)
+  - apps/ch-life/src/widgets/note-editor/lib/rich-doc.ts (인용문 줄 ↔ 문단)
+verified_by:
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#스키마에는 저장할 수 있는 서식만 있다
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#입력 단축
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#하드웨어 단축키
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#붙여넣기
+  - manual: iOS·Android에서 웹페이지·메모 앱의 서식 있는 글 붙여넣기, iPad 하드웨어 키보드 단축키 (미확인 — 실기기 필요)
+confidence: 기록됨
+source:
+  - https://github.com/zzzRYT/ch-notes/issues/85
+```
+
+| 들어온 것 | 결과 |
+|---|---|
+| `~~x~~`·`` `x` ``·`1. `·`#### `·`==x==`·주소를 직접 입력 | 친 글자 그대로 문단에 남는다 |
+| 취소선·코드·번호 목록·H4–H6 단축키, iPad의 `beforeinput(format…)` | 아무 일도 하지 않는다 |
+| 취소선·코드·글자색·형광펜 붙여넣기 | 글자만 남는다 |
+| 링크 붙여넣기 | 보이는 글자만 남는다. **보이지 않는 주소(`href`)는 버린다** |
+| 번호 목록 붙여넣기 | 글머리 목록. 목록이 매기던 번호는 남지 않는다 |
+| H4–H6 붙여넣기 | 문단 |
+| 중첩 목록, 항목 안 여러 문단 붙여넣기 | 같은 단계의 항목으로 나뉜다 |
+| 인용문 속 목록·제목 붙여넣기 | 인용문 밖의 목록·제목이 된다. 앞에 빈 인용문이 남을 수 있다 |
+| 그림 붙여넣기 | 들어가지 않는다 |
+
+**인용문은 문단만 담는다.** 전에는 인용문 안에 목록이나 인용 카드를 넣을 수 있었고, 그 글자는 저장할 때 조용히 사라졌다. 제목·목록에서 인용문을 누르면(툴바·"/" 메뉴) 문단으로 푼 뒤 감싸고, 인용 카드가 낀 선택에서는 버튼이 꺼진다. 인용문의 문단 하나는 저장 텍스트의 한 줄이다 — Shift+Enter 줄바꿈은 다시 열면 문단으로 나뉘어 보인다.
+
+목록은 `UNSUPPORTED`(빼는 것)와 `REPLACED`(좁히는 것)로 관리하고, 스키마 테스트가 남은 이름 전체를 고정한다. tentap을 올려 새 서식이 들어오면 그 테스트가 실패한다.

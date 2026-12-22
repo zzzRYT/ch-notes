@@ -81,6 +81,16 @@ function paragraph(text: string): PMNode {
   return content.length ? { type: "paragraph", content } : { type: "paragraph" };
 }
 
+// 인용문의 한 줄 = 문단 하나. Enter로 나눈 문단이 저장 때 `\n`으로 합쳐지므로 열 때 되돌린다.
+function lineParagraphs(text: string): PMNode[] {
+  const lines: PMNode[][] = [[]];
+  for (const node of markdownToInline(text)) {
+    if (node.type === "hardBreak") lines.push([]);
+    else lines[lines.length - 1]!.push(node);
+  }
+  return lines.map((content) => (content.length ? { type: "paragraph", content } : { type: "paragraph" }));
+}
+
 function itemText(item: PMNode): string {
   return (item.content ?? [])
     .filter((k) => k.type === "paragraph" || k.type === "heading")
@@ -158,7 +168,7 @@ export function blocksToDoc(blocks: BlockNode[], labelFor: (ref: string) => stri
         content.push({ ...paragraph(block.text), type: "heading", attrs: { level: block.level } });
         break;
       case "blockquote":
-        content.push({ type: "blockquote", content: [paragraph(block.text)] });
+        content.push({ type: "blockquote", content: lineParagraphs(block.text) });
         break;
       case "quote":
         content.push(verseNode(block, labelFor(block.ref)));

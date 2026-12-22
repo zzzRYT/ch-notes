@@ -1,15 +1,13 @@
 import React from "react";
 import { EditorContent } from "@tiptap/react";
-import { useTenTap, TenTapStartKit } from "@10play/tentap-editor";
-import { VerseQuoteBridge } from "../src/widgets/note-editor/lib/verse-bridge";
-import { DocSyncBridge } from "../src/widgets/note-editor/lib/doc-sync-bridge";
+import { useTenTap } from "@10play/tentap-editor";
+import { EDITOR_BRIDGES } from "../src/widgets/note-editor/lib/editor-bridges";
 import { CaretReport, HardwareFormatKeys, SlashMenu, UnderlineInputRule } from "./extensions";
 
-const bridges = [...TenTapStartKit, VerseQuoteBridge, DocSyncBridge];
 const tiptapOptions = { extensions: [SlashMenu, UnderlineInputRule, HardwareFormatKeys, CaretReport] };
 
 export const AdvancedEditor = () => {
-  const editor = useTenTap({ bridges, tiptapOptions });
+  const editor = useTenTap({ bridges: EDITOR_BRIDGES, tiptapOptions });
   return (
     <EditorContent
       editor={editor}

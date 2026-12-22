@@ -7,6 +7,7 @@ statement: 노트 본문 에디터를 @10play/tentap-editor(WebView + TipTap/Pro
 confidence: 기록됨
 source:
   - apps/ch-life/src/widgets/note-editor/ui/RichNoteEditor.tsx
+  - apps/ch-life/src/widgets/note-editor/lib/editor-bridges.ts
   - apps/ch-life/src/widgets/note-editor/lib/rich-doc.ts
   - apps/ch-life/src/widgets/note-editor/lib/verse-bridge.ts
   - apps/ch-life/src/widgets/note-editor/lib/doc-sync-bridge.ts
@@ -74,6 +75,16 @@ tentap 기본값 "Write something..." 대신 네이티브 에디터가 보이던
 - **`configureExtension`에 문구를 넣지 않는다.** tentap은 브리지 설정을 `window.bridgeExtensionConfigMap = '${JSON.stringify(...)}'`로 — 작은따옴표 JS 문자열 속 JSON으로 — 주입한다. 줄바꿈(`\n`)이나 `"`가 JS 문자열 단계에서 한 번 풀려 JSON이 깨지고, 웹 에디터가 **아예 뜨지 않는다**(스켈레톤이 영원히 남았다). 다른 브리지 설정에도 같은 함정이 있다.
 - 준비 뒤 `setPlaceholder` 메시지로 바꾸는 길도 시험했으나 빈 노트에서 문구가 그려지지 않았다(원인 미확인). CSS가 가장 짧고 확실하다.
 - **알려진 한계.** 여러 줄을 끌어 선택하면서 화면 끝에 닿아도 자동으로 스크롤되지 않는다(WebView 안의 자동 스크롤이 바깥 ScrollView에 닿지 않는다). 긴 노트에서 WebView가 수천 px이 되는 비용은 재지 않았다.
+
+## 저장하지 못하는 서식은 스키마에서 뺀다 (2026-12-22, #85)
+
+tentap 기본 구성은 링크·취소선·코드·번호 목록·제목 4–6까지 편집하게 해 주지만 저장 모델은 담지 못해, 다시 열면 사라졌다. 고른 길은 셋 중 하나다.
+
+1. 툴바 버튼만 숨긴다 — `~~x~~`, Cmd+Shift+S, 붙여넣기로는 여전히 들어온다.
+2. 저장하거나 붙여넣을 때 걸러 낸다 — 길마다 거름망이 필요하고, 하나를 빠뜨리면 화면과 저장이 다시 갈라진다.
+3. **스키마에서 뺀다(채택).** 표현할 수 없으면 화면에 나타날 수도 없다. ProseMirror의 붙여넣기 파서는 모르는 태그의 글자를 남긴다.
+
+목록과 인용문의 내용도 저장 모델에 맞춰 좁혔다(항목은 문단 하나, 인용문은 문단만). 저장 모델을 넓히는 일(번호 목록·링크)은 따로 기획한다. 결과 표는 [`RULE-EDIT-019`](../rules/editor-insert.md).
 
 ## 채택 전에 남은 일
 

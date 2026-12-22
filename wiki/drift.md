@@ -225,6 +225,8 @@ collapse 토글은 `focus`(기본 변형)의 기본 블록 스타일이라 **사
 
 **2026-09-26 갱신.** `handleCommit`은 이제 `quote`가 아닌 모든 텍스트 블록의 글자를 **타입을 유지한 채** 저장한다(`{ ...prev, text }`) — 입력이 버려지는 문제는 사라졌다. `bullet`은 글머리 기호와 함께 그려지고 입력 UI가 생겼다([`RULE-EDIT-016`](rules/editor-insert.md)). 남은 것: `heading`의 크기, `todo`의 체크박스, `blockquote`의 모양은 여전히 화면에 나타나지 않는다.
 
+**2026-12-22 갱신.** 위 내용은 모두 네이티브 에디터(B32 — 앱에 연결되지 않음) 이야기다. 현재 앱의 WebView 에디터는 여섯 종류를 모두 제 모양으로 그리고 입력받는다. `CONTRACT-DOMAIN-NOTE`의 "입력할 UI는 없다"를 고쳤다.
+
 ### B29. ~~글자 크기를 고르는 화면이 정작 `fontScale`을 쓰지 않는다~~ **해소(2026-09-20)**
 `src/pages/settings/ui/SettingsPage.tsx`에 `scaled`가 0건이어서 '크게'·'아주 크게'를 고르는 칩도 그 설명 문구도 배율을 받지 않았다. B27과 함께 해소 — 설정 화면의 텍스트는 전부 `text-label`·`text-body`·`text-caption` 토큰이다. → B27
 
@@ -249,6 +251,8 @@ collapse 토글은 `focus`(기본 변형)의 기본 블록 스타일이라 **사
 **2026-09-27 갱신.** ⑴은 사용자 결정으로 옮겼다 — WebView의 인용 카드를 누르면 `verse-bridge`가 RN에 알리고, RN이 같은 `QuoteEditModal`·`replaceQuoteRef`로 새 인용을 만들어 그 자리 노드를 바꾼다([`RULE-EDIT-014`](rules/editor-insert.md)). 남은 것은 ⑵다.
 
 **2026-10-26 하위 항목 — 글머리·할 일·제목·인용문 안 인용 확정.** WebView 에디터는 인용 트리거를 최상위 문단에서만 보내서(`verse-bridge.ts`의 옛 가드), "/" 메뉴나 마크다운 입력 규칙으로 만든 제목·글머리·할 일·인용문 안에서는 `창1:2` + space/Enter가 아무 일도 하지 않았다. [`RULE-EDIT-016`](rules/editor-insert.md)의 "글머리 안에서 확정되면 앞은 글머리로 남고 뒤는 문단"은 네이티브 에디터에만 있던 동작이었다. 이제 WebView도 같은 결과를 낸다(`verse-insert.ts`) — 다만 목록 가운데 항목이면 목록이 둘로 갈라진다는 점, 중첩 목록·목록 안 인용문·항목의 둘째 이후 문단·코드 블록에서는 여전히 확정하지 않는다는 점이 다르다. 이 가드를 단순히 풀지 않은 이유: 중첩된 인용 노드는 `docToBlocks`가 저장 때 버린다. 위키가 이 동작을 적지 않았던 것도 이 어긋남의 일부였다([`RULE-EDIT-001`](rules/editor-insert.md)).
+
+**2026-12-22 갱신(#85).** `RULE-EDIT-010`·`015`·`016`이 네이티브 `TextInput` 에디터를 기준으로 적혀 있어 앱과 달랐다. 셋을 WebView 에디터 기준으로 다시 썼다. WebView는 저장하지 못하는 서식(링크·취소선·코드·번호 목록·제목 4–6·중첩 목록)을 적용할 수 있게 보여 주었고, 인용문 안의 목록은 글자까지 저장에서 빠졌다. 이제 그 서식은 스키마에 없다([`RULE-EDIT-019`](rules/editor-insert.md)). ⑵(네이티브 에디터 코드를 걷어낼지)는 그대로 남았다.
 
 ### B33. ~~WebView 노트 본문에 테마 설정 세 축이 연결되지 않았다~~ **해소(2026-10-09)**
 `ThemeProvider`는 `fontScale`·`fontStack`·`blockStyle`을 계산했지만 `RichNoteEditor`는 색만 CSS로 전달했다. 본문은 17px로 고정되고 인용도 항상 왼쪽 선 모양이었다. `RULE-SET-004`의 인용 모양 설명과 `RULE-SET-005`의 본문 배율 설명은 현재 편집기에는 맞지 않았다.
