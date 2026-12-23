@@ -10,6 +10,8 @@
 
 ## 코드 경로로 찾기
 
+[editor-core 검증](../packages/editor-core/README.md)은 `packages/`에서 실행한다. 앱은 아직 이 패키지를 사용하지 않는다.
+
 | 건드릴 곳 | 영역 |
 |---|---|
 | `src/entities/scripture/**` | [성경 참조 해석](#1-성경-참조-해석표기) |
