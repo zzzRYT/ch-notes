@@ -1,0 +1,109 @@
+name: EAS Submit
+
+"on":
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Target platform"
+        type: choice
+        default: all
+        options: [all, ios, android]
+      android_track:
+        description: "Play track (production: 심사 직행 / alpha: 수동 승격)"
+        type: choice
+        default: production
+        options: [alpha, production]
+
+defaults:
+  run:
+    working-directory: apps/ch-life
+
+permissions:
+  contents: read
+
+concurrency: eas-submit-${{ github.ref }}
+
+jobs:
+  ci:
+    if: startsWith(github.ref, 'refs/heads/release/')
+    uses: ./.github/workflows/ci.yml
+
+  build-and-submit:
+    needs: ci
+    name: Build & submit (${{ inputs.platform }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/ch-life/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: |
+          pnpm install --ignore-workspace --frozen-lockfile
+          npm install --global eas-cli@28.5.0
+
+      - name: Build and verify all requested IDs
+        id: builds
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          TRACK: ${{ inputs.android_track }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          HOT_UPDATER_BASE_URL: ${{ vars.HOT_UPDATER_BASE_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/release/* ]]
+          [[ "$PLATFORM" =~ ^(all|android|ios)$ && "$TRACK" =~ ^(production|alpha)$ ]]
+          : "${EXPO_TOKEN:?}" "${HOT_UPDATER_BASE_URL:?}"
+          eas build --profile production --platform "$PLATFORM" --non-interactive --wait --json |
+            jq -ers --arg target "$PLATFORM" --arg sha "$GITHUB_SHA" '
+              if length != 1 then error("Expected one build response") else .[0] end |
+              (if $target == "all" then ["android","ios"] else [$target] end) as $expected |
+              if type == "array" and (map(.platform | ascii_downcase) | sort) == $expected
+                and (map(.id | ascii_downcase) | unique | length) == length
+                and all(.status == "FINISHED" and .buildProfile == "production"
+                  and .gitCommitHash == $sha
+                  and (.id | test("\\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\z"; "i")))
+              then .[] | "\(.platform | ascii_downcase)=\(.id)"
+              else error("Unexpected build set or failed build") end
+            ' >> "$GITHUB_OUTPUT"
+
+      - name: Submit to Google Play
+        if: steps.builds.outputs.android
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          TRACK: ${{ inputs.android_track }}
+          BUILD_ID: ${{ steps.builds.outputs.android }}
+        run: |
+          umask 077
+          mkdir credentials
+          trap 'rm -f credentials/play-service-account.json; rmdir credentials' EXIT
+          printf '%s' "${PLAY_KEY:?}" > credentials/play-service-account.json
+          unset PLAY_KEY
+          eas submit --platform android --profile "$TRACK" --id "$BUILD_ID" --non-interactive --wait
+
+      - name: Upload to App Store Connect (manual review submission)
+        if: steps.builds.outputs.ios
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          ASC_KEY: ${{ secrets.ASC_API_KEY_P8 }}
+          BUILD_ID: ${{ steps.builds.outputs.ios }}
+        run: |
+          umask 077
+          mkdir credentials
+          trap 'rm -f credentials/AuthKey_58F737893F.p8; rmdir credentials' EXIT
+          printf '%s' "${ASC_KEY:?}" > credentials/AuthKey_58F737893F.p8
+          unset ASC_KEY
+          eas submit --platform ios --profile production --id "$BUILD_ID" --non-interactive --wait

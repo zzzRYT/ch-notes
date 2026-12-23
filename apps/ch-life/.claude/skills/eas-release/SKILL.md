@@ -42,7 +42,10 @@ OTA 잡은 시크릿·변수 7개의 **형식까지** 검사한다 — 모양이
 
 ## EAS Build
 
-- **2단계 배포**: GitHub Actions → "EAS Build" → Run workflow → `production` + 대상 platform을
+- **빌드와 제출**은 GitHub Actions → EAS Submit에서 `release/<버전>` 가지와 플랫폼을 선택해 수동 실행한다. 같은 커밋의 CI와 모든 대상 빌드가 성공해야 이번 실행의 ID로 제출한다.
+- Android는 `android_track`과 같은 이름의 제출 프로필을 쓴다. 기본 `production`은 Google 검토 후 공개될 수 있고 `alpha`는 수동 승격한다. iOS는 업로드 뒤 사람이 심사를 요청한다.
+- Actions는 `EXPO_TOKEN`과 대상별 `PLAY_SERVICE_ACCOUNT_JSON` 또는 `ASC_API_KEY_P8`을 사용한다. 일부만 제출됐다면 스토어 상태를 먼저 확인하고 누락된 ID만 제출한다.
+- **빌드와 제출을 분리할 때**: GitHub Actions → "EAS Build" → Run workflow → `production` + 대상 platform을
   선택한다. 워크플로는 `--no-wait`로 큐에 넣고 build URL만 반환한다. build가 완료되면
   agent가 해당 commit·앱 버전·platform의 성공 build ID를 조회한다:
   `eas build:list --platform all --build-profile production --git-commit-hash <SHA> --status finished --json`.
@@ -53,7 +56,7 @@ OTA 잡은 시크릿·변수 7개의 **형식까지** 검사한다 — 모양이
   `apps/ch-life/credentials/` 파일 경로로 설정되어 있으므로 EAS CLI 실행 환경에 해당 파일과
   `EXPO_TOKEN`이 있어야 한다. 키 내용은 로그·대화에 출력하지 않는다.
 - 제출은 스토어 업로드 단계다. iOS는 App Store Connect에서 심사 제출을 사람이 진행한다.
-  Android는 현재 `alpha` 트랙에 업로드되며 공개 출시 승격은 별도다.
+  Android 테스트 제출은 위 명령의 프로필을 `alpha`로 바꾼다.
 - `production` 프로필은 `autoIncrement: true`(빌드번호 자동 증가).
 - 스토어 공개와 태그 뒤, 릴리스 커밋을 임시 `chore/backmerge-<버전>` PR로 `main`에 역머지한다. 이 PR이 병합되어야 릴리스가 끝난다.
 
