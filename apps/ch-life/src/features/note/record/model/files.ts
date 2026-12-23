@@ -1,4 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
+import { requireOptionalNativeModule } from "expo-modules-core";
+import { Platform } from "react-native";
 import { adtsToM4a } from "./adts-to-m4a";
 
 // 파일 배치가 곧 녹음 목록이다(DB 없음):
@@ -7,6 +9,13 @@ import { adtsToM4a } from "./adts-to-m4a";
 // iOS는 컨테이너 경로가 업데이트마다 바뀌므로 절대 URI를 저장하지 않는다.
 const root = () => new Directory(Paths.document, "recordings");
 const noteDir = (noteId: string) => new Directory(root(), noteId);
+
+// 이전 설치본에는 이 모듈이 없다. 폴더가 다시 만들어질 수 있어 성공 여부를 캐시하지 않는다.
+function excludeRecordingBackup(): void {
+  if (Platform.OS !== "ios") return;
+  const backup = requireOptionalNativeModule<{ exclude(): boolean }>("RecordingBackup");
+  if (backup && !backup.exclude()) throw new Error("Recording backup exclusion failed");
+}
 
 export type Recording = { id: string; uri: string };
 
@@ -38,6 +47,7 @@ export function deleteRecording(noteId: string, recId: string): void {
 export function markPending(noteId: string, recId: string, tempUri: string): void {
   const dir = noteDir(noteId);
   dir.create({ intermediates: true, idempotent: true });
+  excludeRecordingBackup();
   const marker = new File(dir, `${recId}.pending`);
   marker.create({ overwrite: true });
   marker.write(tempUri.split("/").slice(-2).join("/"));
@@ -54,6 +64,7 @@ export async function finalizeRecording(noteId: string, recId: string): Promise<
   if (src.exists) {
     const bytes = await src.bytes();
     const m4a = bytes.length ? adtsToM4a(bytes) : null;
+    excludeRecordingBackup();
     if (m4a) {
       // 다 쓴 다음에 이름을 붙인다 — 쓰다 죽은 반쪽 파일이 목록에 뜨지 않게.
       const part = new File(dir, `${recId}.part`);
@@ -84,6 +95,7 @@ export async function recoverRecordings(
 ): Promise<void> {
   const base = root();
   if (!base.exists) return;
+  excludeRecordingBackup();
   for (const dir of base.list()) {
     if (!(dir instanceof Directory)) continue;
     const noteId = dir.name.replace(/\/$/, "");
