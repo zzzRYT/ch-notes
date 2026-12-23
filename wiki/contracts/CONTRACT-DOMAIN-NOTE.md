@@ -29,6 +29,8 @@ type Note = {
   preacher: string | null;
   location: string | null;
   scripture: string | null;   // 생명양식 = 대표 본문, citedRefs와 별개
+  notebook: string | null;    // 노트북 이름, 0 또는 1개 (RULE-NOTE-009)
+  tags: string[];             // 태그 이름, 중복 없음
 };
 ```
 

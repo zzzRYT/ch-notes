@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { ChevronDown } from "lucide-react-native";
 import {
   useNoteRepo,
+  type LabelCount,
   type NoteListOptions as Options,
   type PreacherCount,
 } from "@/entities/note";
@@ -21,7 +22,9 @@ export function NoteListOptions({ options, onChange, revision }: Props) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [counts, setCounts] = useState<PreacherCount[] | null>();
-  const { sortBy = "createdAt", preacher } = options;
+  const [labels, setLabels] = useState<Record<"notebook" | "tag", LabelCount[]>>({ notebook: [], tag: [] });
+  const { sortBy = "createdAt", preacher, notebook, tag } = options;
+  const summary = [preacher, notebook, tag && `#${tag}`].filter(Boolean).join(" · ") || "전체 노트";
   const close = () => {
     setOpen(false);
     setCounts(undefined);
@@ -38,6 +41,10 @@ export function NoteListOptions({ options, onChange, revision }: Props) {
         if (!cancelled) setCounts(null);
       },
     );
+    Promise.all([repo.listNotebooks(), repo.listTags()]).then(
+      ([notebooks, tags]) => { if (!cancelled) setLabels({ notebook: notebooks, tag: tags }); },
+      (error) => console.warn("label counts failed", error),
+    );
     return () => { cancelled = true; };
   }, [repo, open, revision]);
 
@@ -47,13 +54,13 @@ export function NoteListOptions({ options, onChange, revision }: Props) {
         className="flex-row items-center gap-2 min-h-touch active:opacity-60"
         accessibilityRole="button"
         accessibilityLabel="노트 목록 옵션"
-        accessibilityValue={{ text: `${SORT_LABEL[sortBy]}, ${preacher ?? "설교자 전체"}` }}
+        accessibilityValue={{ text: `${SORT_LABEL[sortBy]}, ${summary}` }}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(true)}
       >
         <Text className="text-label text-ink-2">{SORT_LABEL[sortBy]}</Text>
         <Text className="flex-1 text-label text-accent text-right" numberOfLines={1}>
-          {preacher ?? "설교자 전체"}
+          {summary}
         </Text>
         <ChevronDown size={16} color={colors.ink2} />
       </Pressable>
@@ -78,7 +85,7 @@ export function NoteListOptions({ options, onChange, revision }: Props) {
               <SettingRow
                 label="설교자 전체"
                 selected={!preacher}
-                onPress={() => onChange({ sortBy })}
+                onPress={() => onChange({ ...options, preacher: undefined })}
               />
               {counts === null && (
                 <Text className="text-label text-err-text">설교자 목록을 불러오지 못했습니다</Text>
@@ -88,9 +95,33 @@ export function NoteListOptions({ options, onChange, revision }: Props) {
                   key={name}
                   label={`${name} · ${count}편`}
                   selected={preacher === name}
-                  onPress={() => onChange({ sortBy, preacher: name })}
+                  onPress={() => onChange({ ...options, preacher: name })}
                 />
               ))}
+              {(["notebook", "tag"] as const).map((key) => {
+                const title = key === "notebook" ? "노트북" : "태그";
+                if (!labels[key].length && !options[key]) return null;
+                return (
+                  <View key={key} className="gap-2">
+                    <Text accessibilityRole="header" className="mt-3 text-body font-semibold text-ink">
+                      {title}
+                    </Text>
+                    <SettingRow
+                      label={`${title} 전체`}
+                      selected={!options[key]}
+                      onPress={() => onChange({ ...options, [key]: undefined })}
+                    />
+                    {labels[key].map(({ name, count }) => (
+                      <SettingRow
+                        key={name}
+                        label={`${name} · ${count}편`}
+                        selected={options[key] === name}
+                        onPress={() => onChange({ ...options, [key]: name })}
+                      />
+                    ))}
+                  </View>
+                );
+              })}
             </ScrollView>
             <Button label="닫기" onPress={close} />
           </View>

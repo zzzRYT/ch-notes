@@ -20,6 +20,8 @@ export function useAutoSave(opts: {
   preacher: string | null;
   location: string | null;
   scripture: string | null;
+  notebook: string | null;
+  tags: string[];
   save: SaveFn;
   delayMs?: number;
   onError?: (e: unknown) => void;
@@ -33,6 +35,8 @@ export function useAutoSave(opts: {
     preacher,
     location,
     scripture,
+    notebook,
+    tags,
     save,
     delayMs = 500,
     onError,
@@ -63,6 +67,8 @@ export function useAutoSave(opts: {
         preacher,
         location,
         scripture,
+        notebook,
+        tags,
       }),
     );
   }, [
@@ -74,6 +80,8 @@ export function useAutoSave(opts: {
     preacher,
     location,
     scripture,
+    notebook,
+    tags,
     cancel,
   ]);
 
@@ -90,6 +98,8 @@ export function useAutoSave(opts: {
           preacher,
           location,
           scripture,
+          notebook,
+          tags,
         }),
       ).catch(handleError);
     }, delayMs);
@@ -102,6 +112,8 @@ export function useAutoSave(opts: {
     preacher,
     location,
     scripture,
+    notebook,
+    tags,
     save,
     delayMs,
     handleError,

@@ -32,7 +32,7 @@ const note: Note = {
   sermonDate: "2026-05-24",
   preacher: "홍길동 목사",
   location: "본당",
-  scripture: "Col 3:20",
+  scripture: "Col 3:20", notebook: null, tags: [],
 };
 
 describe("markdown roundtrip", () => {

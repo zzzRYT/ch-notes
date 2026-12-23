@@ -6,17 +6,17 @@
 
 | | 개수 |
 |---|---|
-| 사용자 정책 `POL` | 12 |
-| 도메인 규칙 `RULE` | 88 |
+| 사용자 정책 `POL` | 13 |
+| 도메인 규칙 `RULE` | 89 |
 | 계약 `CONTRACT` | 7 |
 | 결정 `ADR` | 32 |
-| **합계** | **139** |
+| **합계** | **141** |
 
 | 지표 | 값 |
 |---|---|
-| 자동 증거(test/ci)가 붙은 RULE | **63/88 (72%)** |
+| 자동 증거(test/ci)가 붙은 RULE | **64/89 (72%)** |
 | 나머지 25건 | 수동 QA 또는 현상 서술 — 대부분 UI 계층 |
-| 근거가 기록으로 남아 있는 항목 | 81 |
+| 근거가 기록으로 남아 있는 항목 | 83 |
 | 코드에서 추론한 항목 | 53 |
 | **확인 필요 (사용자 답 대기)** | **5** → [`drift.md`](drift.md) E절 |
 
@@ -31,6 +31,7 @@
 | [`POL-NOTE-001`](policy/POL-NOTE.md) | — | — | 기록됨 | 새 노트는 한 번의 탭으로 즉시 열려 바로 입력 가능해야 하고, 저장은 사용자가 의식하지 않아도 자동으로 이루어져야 한다. |
 | [`POL-NOTE-002`](policy/POL-NOTE.md) | — | — | 기록됨 | 노트 상단에 설교 제목·날짜·설교자·장소·생명양식(대표 본문)을 항상 보이는 형태로 기록할 수 있어야 한다. |
 | [`POL-NOTE-003`](policy/POL-NOTE.md) | — | — | 코드추론 | 폰과 태블릿에서 노트를 설교자별로 모아 보고, 작성일이나 수정일 최신순으로 읽고, 제목·쓴 본문·인용한 구절로 찾을 수 있어야 한다. |
+| [`POL-NOTE-004`](policy/POL-NOTE.md) | — | — | 기록됨 | 노트는 노트북 하나에 넣거나 넣지 않을 수 있고 태그를 여러 개 붙일 수 있어야 하며, 목록에서 그 이름으로 걸러 볼 수 있어야 한다. |
 | [`POL-PORT-001`](policy/POL-PORTABILITY.md) | — | — | 기록됨 | 노트 한 개는 언제든 표준 Markdown 파일로 내보낼 수 있어야 하고, 그 파일은 다른 마크다운 앱에서 열려야 하며, 다시 가져와도 내용이 보존되어야 한다. |
 | [`POL-PRIVACY-001`](policy/POL-PRIVACY.md) | MUST NOT | waiver | 기록됨 | 앱은 사용자 콘텐츠(노트·인용·설정)와 식별 정보를 외부로 전송하지 않는다. 계정도 서버도 없다. 예외는 Firebase Analytics의 익명 통계(자동 수집 + 화면 조회 screen_view)뿐이다(ADR-0029). |
 | [`POL-RELEASE-001`](policy/POL-RELEASE.md) | MUST | 자동 | 기록됨 | OTA 업데이트는 CI(타입체크·린트·테스트)가 통과한 커밋에서만 발행되고, 사용자에게 닿는 production 채널은 release 가지에서만 낸다. 네이티브 변경은 OTA로 전달할 수 없으므로 새 빌드를 낸다. |
@@ -64,12 +65,12 @@
 | [`RULE-EDIT-007`](rules/editor-insert.md) | MUST | 자동 | 코드추론 | 저장되는 인용 블록의 status는 언제나 "loaded"다. "loading"과 "error"는 타입에는 있으나 어떤 코드 경로에서도 생성되지 않는다. 인용 블록은 makeQuoteBlock으로만 만들고, 예외는 마크다운 파서 하나다. |
 | [`RULE-EDIT-008`](rules/editor-insert.md) | SHOULD | 자동 | 코드추론 | WebView 본문은 입력이 멈추고 조합 중이 아니면 500ms 뒤 블록 배열로 반영되고, 노트 전체는 그로부터 500ms 뒤 DB에 저장된다. 성공은 알리지 않고 실패만 상단 배너로 알린다. 에디터 상단에는 완료·키보드 닫기 버튼을 두지 않는다. |
 | [`RULE-EDIT-009`](rules/editor-insert.md) | MUST | 자동 | 코드추론 | 노트의 citedRefs는 사용자가 관리하는 값이 아니라, 저장 시점에 body의 quote 블록에서 등장 순서대로 중복 없이 추출한 결과다. |
-| [`RULE-EDIT-010`](rules/editor-insert.md) | MUST | 자동 | 기록됨 | 굵게·기울임·밑줄은 별도 스팬 모델이 아니라 블록 텍스트 안의 경량 마크다운(**굵게**, _기울임_, ++밑줄++)으로 저장한다. |
+| [`RULE-EDIT-010`](rules/editor-insert.md) | MUST | 자동 | 기록됨 | 굵게·기울임·밑줄·형광펜은 별도 스팬 모델이 아니라 블록 텍스트 안의 구분자(**굵게**, _기울임_, ++밑줄++, 형광펜 U+2062…U+2064)로 저장한다. |
 | [`RULE-EDIT-011`](rules/editor-insert.md) | MUST | 자동 | 기록됨 | 폰과 태블릿에서 설교자는 직접 입력하거나 기존 노트의 이름을 선택한다. Return은 후보를 선택하지 않고 제목 → 날짜 → 설교자 → 장소 → 생명양식 순으로 이동한다. 폰은 마지막 칸에서 본문 시작으로 이동한다. |
 | [`RULE-EDIT-012`](rules/editor-insert.md) | MUST | 자동 | 기록됨 | 날짜 입력은 구분자(. - / 공백)를 섞어 쓸 수 있고 연도를 생략하면 올해로 채운다. 저장 형식은 언제나 YYYY-MM-DD 문자열이며, 해석 불가한 입력은 저장하지 않고 직전 값으로 되돌린다. |
 | [`RULE-EDIT-013`](rules/editor-insert.md) | MUST | 자동 | 기록됨 | 생명양식 필드는 입력값으로 본문 조회가 성공할 때만 체크 표시를 보여주고 본문 미리보기 버튼을 활성화한다. 실패해도 입력 자체는 그대로 저장된다. |
 | [`RULE-EDIT-014`](rules/editor-insert.md) | SHOULD | 자동 | 기록됨 | 편집기의 인용 블록을 누르면 "인용 고치기" 시트가 열린다. 참조를 다시 입력하면 본문 미리보기가 바로 바뀌고, 조회되며 지금과 다른 구절일 때만 [바꾸기]가 켜진다. 바꾸면 그 자리의 인용이 makeQuoteBlock으로 다시 만들어지고 일반 본문 변경과 같은 자동저장 경로로 저장된다. |
-| [`RULE-EDIT-015`](rules/editor-insert.md) | MUST | 자동 | 기록됨 | 본문에 포커스가 있고 키보드가 떠 있으면 키보드 위에 굵게·기울임·밑줄·제목 1–3·글머리 목록·할 일·인용문·실행 취소·다시 실행·키보드 닫기 버튼이 뜬다. 서식 버튼으로 적용한 것은 모두 저장하고 다시 열어도 그대로다. 저장하지 못하는 서식(링크·취소선·코드·번호 목록·제목 4–6·들여쓰기)의 버튼은 없다. 모든 버튼은 한국어 접근성 라벨과 켜짐·사용 불가 상태를 가진다. |
+| [`RULE-EDIT-015`](rules/editor-insert.md) | MUST | 자동 | 기록됨 | 본문에 포커스가 있고 키보드가 떠 있으면 키보드 위에 굵게·기울임·밑줄·형광펜·제목 1–3·글머리 목록·할 일·인용문·실행 취소·다시 실행·키보드 닫기 버튼이 뜬다. 서식 버튼으로 적용한 것은 모두 저장하고 다시 열어도 그대로다. 저장하지 못하는 서식(링크·취소선·코드·번호 목록·제목 4–6·들여쓰기)의 버튼은 없다. 모든 버튼은 한국어 접근성 라벨과 켜짐·사용 불가 상태를 가진다. |
 | [`RULE-EDIT-016`](rules/editor-insert.md) | MUST | 자동 | 기록됨 | 글머리·할 일의 항목은 문단 하나만 담고 들여쓰기가 없다. 항목에서 Return은 다음 항목을 만들고, 빈 항목에서 Return은 목록을 끝내 빈 문단으로 나온다. 항목 맨 앞 backspace는 앞 항목과 글자를 합치고, 첫 항목이면 문단으로 바꾼다. Tab은 들여쓰지 않는다. 항목 안에서 참조가 확정되면 앞부분은 항목으로 남고 뒷부분은 문단이 된다. |
 | [`RULE-EDIT-017`](rules/editor-insert.md) | MUST | 자동 | 기록됨 | WebView 에디터가 기한(DOC_READY_TIMEOUT_MS) 안에 doc-ready를 알리지 않으면 스켈레톤 대신 에러 UI와 "다시 시도" 버튼을 보여준다. 다시 시도는 WebView를 다시 마운트해 페이지를 리로드한다. |
 | [`RULE-EDIT-018`](rules/editor-insert.md) | MUST | 자동 | 코드추론 | 노트 에디터 화면은 헤더 뒤로 버튼·기기 뒤로·뒤로 제스처 어느 쪽으로 떠나든, 에디터에 들어 있는 마지막 입력까지 저장이 끝난 뒤에 이동한다. 저장이 실패하면 이동하지 않고 에디터에 남아 오류 배너를 보인다. 방금 삭제한 노트는 떠날 때 다시 저장하지 않는다. |
@@ -87,6 +88,7 @@
 | [`RULE-NOTE-006`](rules/note-persistence.md) | MAY | 수동 | 기록됨 | 새 노트 버튼을 누르면 빈 문단 하나를 가진 노트가 즉시 DB에 생성된다. 사용자가 아무것도 쓰지 않고 나가도 그 빈 노트는 남는다. |
 | [`RULE-NOTE-007`](rules/note-persistence.md) | MUST | 자동 | 기록됨 | 노트는 목록 스와이프·에디터·태블릿 세 경로에서 삭제할 수 있다. 에디터 삭제는 확인 후 실행하고 기존 목록 화면으로 돌아간다. delete는 지우기 전에 노트 전체를 스냅샷으로 반환하고, 그 스냅샷으로 되돌리는 undo 경로가 제공된다. "실행 취소" 배너는 10초 유지된다. 되돌리기는 id와 created_at까지 원본 그대로 복원한다. |
 | [`RULE-NOTE-008`](rules/note-persistence.md) | MUST | 자동 | 코드추론 | 목록은 선택한 작성일 또는 수정일의 로컬 날짜로 묶는다. 그룹과 그룹 안의 노트 모두 최신순이며 카드의 시각도 같은 필드를 쓴다. |
+| [`RULE-NOTE-009`](rules/note-persistence.md) | MUST | 자동 | 기록됨 | 노트북은 notes.notebook의 이름 하나(없으면 NULL), 태그는 notes.tags의 JSON 문자열 배열이다. 이름은 앞뒤 공백을 없애고 연속 공백을 한 칸으로 줄여 저장하며 빈 값과 중복 태그는 버린다. update에서 생략하면 유지하고, 삭제 되돌리기는 분류까지 복원한다. 목록·검색은 설교자·노트북·태그 조건을 모두 만족하는 노트만 돌려준다. |
 
 ### 검색 — [`rules/search.md`](rules/search.md)
 
@@ -107,9 +109,9 @@
 | ID | 요구 | 증거 | 근거 | 내용 |
 |---|---|---|---|---|
 | [`RULE-MD-001`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | 내보내기는 현재 노트 하나를 YYYY-MM-DD-{제목슬러그 또는 id뒷자리}.md 파일로 만들어 OS 공유 시트에 넘긴다. |
-| [`RULE-MD-002`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | id/createdAt/updatedAt/citedRefs/schemaVersion은 항상 쓰고, title·sermonDate·preacher·location·scripture는 값이 있을 때만 키를 만든다. |
+| [`RULE-MD-002`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | id/createdAt/updatedAt/citedRefs/schemaVersion은 항상 쓰고, title·sermonDate·preacher·location·scripture·notebook·tags는 값이 있을 때만 키를 만든다. |
 | [`RULE-MD-003`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | 성경 인용 블록은 첫 줄이 "> **{참조}** (KRV)"인 blockquote로 직렬화한다. 이 머리줄이 없는 blockquote는 사용자가 쓴 일반 인용으로 복원한다. |
-| [`RULE-MD-004`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | DB → 마크다운 → DB 왕복 후 id·제목·설교 메타·블록 구조·인용 참조가 보존된다. |
+| [`RULE-MD-004`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | DB → 마크다운 → DB 왕복 후 id·제목·설교 메타·노트북·태그·블록 구조·인용 참조가 보존된다. 분류가 없는 파일도 읽으며, 그런 파일로 덮어써도 지금 분류는 남는다. |
 | [`RULE-MD-005`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | frontmatter가 없거나 일부만 있는 파일도 노트로 받는다. id가 없으면 새로 발급하고, citedRefs가 없으면 본문 인용 블록에서 추출하며, 따옴표 없는 날짜(YAML Date)는 달력 문자열로 정규화한다. |
 | [`RULE-MD-006`](rules/share-markdown.md) | MUST | 자동 | 코드추론 | 가져오는 노트의 id가 기존 노트와 같을 때만 덮어쓰기 / 새 id로 추가 / 건너뛰기를 묻는다. 겹치지 않으면 묻지 않고 그대로 삽입한다. |
 | [`RULE-MD-007`](rules/share-markdown.md) | 현상 서술 | — | 코드추론 | 내보낼 때 schemaVersion: 1을 기록하지만, 가져올 때 그 값을 검사하지 않는다. 버전이 달라도 거부하지 않는다. |

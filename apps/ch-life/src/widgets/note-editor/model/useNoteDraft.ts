@@ -52,6 +52,8 @@ export function useNoteDraft({
   const [preacher, setPreacher] = useState<string | null>(null);
   const [location, setLocation] = useState<string | null>(null);
   const [scripture, setScripture] = useState<string | null>(null);
+  const [notebook, setNotebook] = useState<string | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
   const [body, setBodyState] = useState<BlockNode[]>(EMPTY_BODY);
   const [revision, reload] = useReducer((n: number) => n + 1, 0);
   const lastSaved = useRef<string | symbol>("");
@@ -77,6 +79,8 @@ export function useNoteDraft({
       setPreacher(null);
       setLocation(null);
       setScripture(null);
+      setNotebook(null);
+      setTags([]);
       setBody(EMPTY_BODY());
       setStatus("idle");
       return;
@@ -92,6 +96,8 @@ export function useNoteDraft({
         setPreacher(note.preacher);
         setLocation(note.location);
         setScripture(note.scripture);
+        setNotebook(note.notebook);
+        setTags(note.tags);
         const initialBody = note.body.length ? note.body : EMPTY_BODY();
         setBody(initialBody);
         lastSaved.current = JSON.stringify(buildSavePayload({ ...note, body: initialBody }));
@@ -144,6 +150,8 @@ export function useNoteDraft({
     preacher,
     location,
     scripture,
+    notebook,
+    tags,
     save,
     onError,
     enabled:
@@ -176,9 +184,11 @@ export function useNoteDraft({
       preacher,
       location,
       scripture,
+      notebook,
+      tags,
       citedRefs: extractCitedRefs(body),
     }),
-    [title, body, sermonDate, preacher, location, scripture],
+    [title, body, sermonDate, preacher, location, scripture, notebook, tags],
   );
 
   return {
@@ -190,7 +200,11 @@ export function useNoteDraft({
     preacher,
     location,
     scripture,
+    notebook,
+    tags,
     body,
+    setNotebook,
+    setTags,
     setTitle,
     setSermonDate,
     setPreacher,

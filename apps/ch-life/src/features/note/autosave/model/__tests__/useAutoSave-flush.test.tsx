@@ -7,7 +7,7 @@ const para = (text: string): BlockNode[] => [{ type: "paragraph", text }];
 let handle: AutoSaveHandle;
 function Probe(p: { body: BlockNode[]; save: (patch: unknown) => Promise<void>; enabled?: boolean }) {
   handle = useAutoSave({
-    title: "t", body: p.body, sermonDate: null, preacher: null, location: null, scripture: null,
+    title: "t", body: p.body, sermonDate: null, preacher: null, location: null, scripture: null, notebook: null, tags: [],
     save: p.save as never, enabled: p.enabled,
   });
   return null;

@@ -186,3 +186,28 @@ confidence: 코드추론
 그룹 머리글은 `5월 17일` + 요일이고, 일요일은 `주일`로 표기한다. 카드는 제목이 없으면 본문 앞부분(강조 기호를 벗긴 40자)으로, 그것도 없으면 `(빈 노트)`로 대체한다. 카드에는 선택한 기준의 시각(`HH:mm`), 설교자, 생명양식이 함께 표시된다.
 
 날짜 계산은 기기 로컬 타임존을 쓴다. 테스트는 `TZ=Asia/Seoul`로 고정해 실행한다(`pnpm test`).
+
+## RULE-NOTE-009 · 노트북·태그는 노트 행에 이름으로 저장한다
+
+```yaml
+id: RULE-NOTE-009
+policy: POL-NOTE-004
+requirement: MUST
+statement: 노트북은 notes.notebook의 이름 하나(없으면 NULL), 태그는 notes.tags의 JSON 문자열 배열이다. 이름은 앞뒤 공백을 없애고 연속 공백을 한 칸으로 줄여 저장하며 빈 값과 중복 태그는 버린다. update에서 생략하면 유지하고, 삭제 되돌리기는 분류까지 복원한다. 목록·검색은 설교자·노트북·태그 조건을 모두 만족하는 노트만 돌려준다.
+implemented_by:
+  - apps/ch-life/src/entities/note/model/labels.ts
+  - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts
+  - apps/ch-life/src/widgets/note-editor/ui/NoteLabels.tsx
+  - apps/ch-life/src/pages/notes/ui/NoteListOptions.tsx
+verified_by:
+  - test: apps/ch-life/src/entities/note/api/__tests__/labels.test.ts
+  - test: apps/ch-life/src/widgets/note-editor/ui/__tests__/NoteLabels.test.tsx
+  - manual: 폰·태블릿에서 노트 상단의 노트북·태그를 고르고 목록 옵션에서 걸러 본다
+confidence: 기록됨
+source:
+  - 2026-12-22 노트 태그·노트북 작업 지시
+```
+
+별도 테이블 대신 컬럼을 고른 이유는 두 가지다. 이름을 관리하는 화면이 없어 이름 자체가 식별자면 충분하고, 컬럼 추가는 이전 JS 번들로 되돌려도 안전하다 — 이전 번들의 `UPDATE`는 모르는 컬럼을 건드리지 않고 `INSERT`는 기본값을 받는다.
+
+남는 한계: 이전 번들에서 노트를 **삭제한 뒤 되돌리면** 그 번들의 `INSERT`에 새 컬럼이 없어 그 노트의 분류가 비워진다. 이름 바꾸기·일괄 삭제는 없다.

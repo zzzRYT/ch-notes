@@ -11,7 +11,7 @@ describe("buildSavePayload", () => {
       sermonDate: "2026-05-24",
       preacher: "홍길동",
       location: "본당",
-      scripture: "요 3:16",
+      scripture: "요 3:16", notebook: null, tags: [],
     });
     expect(payload).toEqual({
       title: "주일설교",
@@ -20,7 +20,7 @@ describe("buildSavePayload", () => {
       sermonDate: "2026-05-24",
       preacher: "홍길동",
       location: "본당",
-      scripture: "요 3:16",
+      scripture: "요 3:16", notebook: null, tags: [],
     });
   });
 });

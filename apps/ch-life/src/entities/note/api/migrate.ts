@@ -12,6 +12,8 @@ export const ADDED_NOTE_COLUMNS: ReadonlyArray<{ name: string; ddl: string }> = 
   { name: "preacher", ddl: "ALTER TABLE notes ADD COLUMN preacher TEXT" },
   { name: "location", ddl: "ALTER TABLE notes ADD COLUMN location TEXT" },
   { name: "scripture", ddl: "ALTER TABLE notes ADD COLUMN scripture TEXT" },
+  { name: "notebook", ddl: "ALTER TABLE notes ADD COLUMN notebook TEXT" },
+  { name: "tags", ddl: "ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'" },
 ];
 
 // notes 테이블에 누락된 메타 컬럼만 골라 추가한다. 매 실행 멱등.

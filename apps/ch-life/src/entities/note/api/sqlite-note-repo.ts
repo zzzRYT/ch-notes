@@ -9,6 +9,7 @@ import type {
   NoteSearchHit,
 } from "../model/note-repo";
 import { withCitationEdition } from "../model/citation";
+import { normalizeLabel, normalizeTags } from "../model/labels";
 import { makeId } from "../lib/make-id";
 import { bodyExcerpt, noteBodyText } from "../lib/body-text";
 import { addMissingNoteColumns, reindexNoteBodies } from "./migrate";
@@ -25,7 +26,9 @@ CREATE TABLE IF NOT EXISTS notes (
   sermon_date TEXT,
   preacher    TEXT,
   location    TEXT,
-  scripture   TEXT
+  scripture   TEXT,
+  notebook    TEXT,
+  tags        TEXT NOT NULL DEFAULT '[]'
 );
 CREATE INDEX IF NOT EXISTS idx_notes_created_at ON notes(created_at DESC);
 DROP INDEX IF EXISTS idx_notes_updated_at;
@@ -68,6 +71,8 @@ type Row = {
   preacher: string | null;
   location: string | null;
   scripture: string | null;
+  notebook: string | null;
+  tags: string;
 };
 
 function rowToNote(r: Row): Note {
@@ -83,8 +88,15 @@ function rowToNote(r: Row): Note {
     preacher: r.preacher,
     location: r.location,
     scripture: r.scripture,
+    notebook: r.notebook,
+    tags: JSON.parse(r.tags) as string[],
   };
 }
+
+const toNotebook = (name: string | null | undefined): string | null =>
+  normalizeLabel(name ?? "") || null;
+const toTagsJson = (tags: readonly string[]): string =>
+  JSON.stringify(normalizeTags(tags));
 
 /** 검색어를 띄어쓰기로 나누고 앞뒤 문장부호를 뗀다. 부호뿐인 조각은 버린다. */
 function searchTerms(query: string): string[] {
@@ -145,7 +157,7 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
   };
 
   const listRows = async (
-    { sortBy, preacher }: NoteListOptions,
+    { sortBy, preacher, notebook, tag }: NoteListOptions,
     limit: number,
     terms?: string[],
   ): Promise<Row[]> => {
@@ -160,6 +172,14 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
       if (!group) return [];
       conditions.push(`n.preacher IN (${group.variants.map(() => "?").join(",")})`);
       params.push(...group.variants);
+    }
+    if (notebook) {
+      conditions.push("n.notebook = ?");
+      params.push(notebook);
+    }
+    if (tag) {
+      conditions.push("EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value = ?)");
+      params.push(tag);
     }
     const order = sortBy === "updatedAt" ? "n.updated_at" : "n.created_at";
     return db.getAllAsync<Row>(
@@ -176,8 +196,8 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
       const id = input.id ?? makeId();
       const now = Date.now();
       await db.runAsync(
-        `INSERT INTO notes(id, title, body_json, created_at, updated_at, cited_refs, sermon_date, preacher, location, scripture)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO notes(id, title, body_json, created_at, updated_at, cited_refs, sermon_date, preacher, location, scripture, notebook, tags)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           input.title ?? null,
@@ -189,6 +209,8 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
           input.preacher ?? null,
           input.location ?? null,
           input.scripture ?? null,
+          toNotebook(input.notebook),
+          toTagsJson(input.tags ?? []),
         ],
       );
       await indexBody(id, input.body);
@@ -214,12 +236,14 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
         preacher: patch.preacher !== undefined ? patch.preacher : current.preacher,
         location: patch.location !== undefined ? patch.location : current.location,
         scripture: patch.scripture !== undefined ? patch.scripture : current.scripture,
+        notebook: patch.notebook !== undefined ? toNotebook(patch.notebook) : current.notebook,
+        tags: patch.tags ? toTagsJson(patch.tags) : current.tags,
         updated_at: Date.now(),
       };
       await db.runAsync(
-        `UPDATE notes SET title=?, body_json=?, cited_refs=?, sermon_date=?, preacher=?, location=?, scripture=?, updated_at=?
+        `UPDATE notes SET title=?, body_json=?, cited_refs=?, sermon_date=?, preacher=?, location=?, scripture=?, notebook=?, tags=?, updated_at=?
          WHERE id=?`,
-        [next.title, next.body_json, next.cited_refs, next.sermon_date, next.preacher, next.location, next.scripture, next.updated_at, id],
+        [next.title, next.body_json, next.cited_refs, next.sermon_date, next.preacher, next.location, next.scripture, next.notebook, next.tags, next.updated_at, id],
       );
       if (patch.body) await indexBody(id, patch.body);
     },
@@ -261,8 +285,8 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
 
     async restore(note: Note): Promise<void> {
       await db.runAsync(
-        `INSERT INTO notes(id, title, body_json, created_at, updated_at, cited_refs, sermon_date, preacher, location, scripture)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO notes(id, title, body_json, created_at, updated_at, cited_refs, sermon_date, preacher, location, scripture, notebook, tags)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           note.id,
           note.title,
@@ -274,6 +298,8 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
           note.preacher,
           note.location,
           note.scripture,
+          note.notebook,
+          JSON.stringify(note.tags),
         ],
       );
       await indexBody(note.id, note.body);
@@ -296,6 +322,20 @@ export function makeSqliteNoteRepo(db: DbAdapter): NoteRepo {
 
     async listPreacherCounts() {
       return Array.from(await preacherGroups(), ([name, { count }]) => ({ name, count }));
+    },
+
+    async listNotebooks() {
+      return db.getAllAsync<{ name: string; count: number }>(
+        `SELECT notebook AS name, COUNT(*) AS count FROM notes WHERE notebook IS NOT NULL
+         GROUP BY notebook ORDER BY MAX(created_at) DESC, notebook`,
+      );
+    },
+
+    async listTags() {
+      return db.getAllAsync<{ name: string; count: number }>(
+        `SELECT t.value AS name, COUNT(*) AS count FROM notes, json_each(notes.tags) AS t
+         GROUP BY t.value ORDER BY MAX(notes.created_at) DESC, t.value`,
+      );
     },
 
     async searchNotes(query, options = {}): Promise<NoteSearchHit[]> {

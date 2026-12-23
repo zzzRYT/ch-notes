@@ -31,7 +31,7 @@ confidence: 코드추론
 id: RULE-MD-002
 policy: POL-PORT-001
 requirement: MUST
-statement: id/createdAt/updatedAt/citedRefs/schemaVersion은 항상 쓰고, title·sermonDate·preacher·location·scripture는 값이 있을 때만 키를 만든다.
+statement: id/createdAt/updatedAt/citedRefs/schemaVersion은 항상 쓰고, title·sermonDate·preacher·location·scripture·notebook·tags는 값이 있을 때만 키를 만든다.
 implemented_by:
   - apps/ch-life/src/entities/note/api/markdown-serialize.ts
 verified_by:
@@ -67,13 +67,15 @@ confidence: 코드추론
 id: RULE-MD-004
 policy: POL-PORT-001
 requirement: MUST
-statement: DB → 마크다운 → DB 왕복 후 id·제목·설교 메타·블록 구조·인용 참조가 보존된다.
+statement: DB → 마크다운 → DB 왕복 후 id·제목·설교 메타·노트북·태그·블록 구조·인용 참조가 보존된다. 분류가 없는 파일도 읽으며, 그런 파일로 덮어써도 지금 분류는 남는다.
 implemented_by:
   - apps/ch-life/src/entities/note/api/markdown-serialize.ts
   - apps/ch-life/src/entities/note/api/markdown-parse.ts
 verified_by:
   - test: apps/ch-life/src/entities/note/api/__tests__/roundtrip.test.ts
   - test: apps/ch-life/src/entities/note/api/__tests__/rich-blocks.test.ts#body round trips through markdown
+  - test: apps/ch-life/src/entities/note/api/__tests__/labels.test.ts
+  - test: apps/ch-life/src/features/note/import/model/__tests__/import-note.test.ts
 confidence: 코드추론
 ```
 

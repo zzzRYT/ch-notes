@@ -1,6 +1,7 @@
 import matter from "gray-matter";
 import type { BlockNode, CitationVerse, Note } from "../model/types";
 import { LEGACY_CITATION_EDITION_ID } from "../model/citation";
+import { normalizeLabel, normalizeTags } from "../model/labels";
 import { makeId } from "../lib/make-id";
 
 /**
@@ -15,6 +16,15 @@ export type MarkdownParseOptions = { resolveRef: RefResolver };
 
 function toStringOrNull(v: unknown): string | null {
   return typeof v === "string" && v.trim().length > 0 ? v : null;
+}
+
+// 손으로 쓴 frontmatter는 `tags: 감사`처럼 값 하나이거나 숫자일 수 있다.
+function toLabels(v: unknown): string[] {
+  return normalizeTags(
+    (Array.isArray(v) ? v : [v])
+      .filter((x) => typeof x === "string" || typeof x === "number")
+      .map(String),
+  );
 }
 
 // YAML parses an unquoted `2026-05-30` as a Date, not a string. Normalize both
@@ -62,7 +72,13 @@ export function markdownToNote(
   const location = toStringOrNull(fm.location);
   const scripture = toStringOrNull(fm.scripture);
 
-  return { id, title, body: blocks, createdAt, updatedAt, citedRefs, sermonDate, preacher, location, scripture };
+  const notebook =
+    typeof fm.notebook === "string" || typeof fm.notebook === "number"
+      ? normalizeLabel(String(fm.notebook)) || null
+      : null;
+  const tags = toLabels(fm.tags);
+
+  return { id, title, body: blocks, createdAt, updatedAt, citedRefs, sermonDate, preacher, location, scripture, notebook, tags };
 }
 
 // A scripture quote's first `>` line carries the "**ref** (KRV)" header, which

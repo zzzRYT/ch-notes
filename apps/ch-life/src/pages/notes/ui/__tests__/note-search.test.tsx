@@ -32,6 +32,7 @@ jest.mock("@/widgets/note-editor", () => ({
   ...jest.requireActual("@/widgets/note-editor/model/save-live"),
   EditorSkeleton: () => null,
   SermonMetaHeader: () => null,
+  NoteLabels: () => null,
   NoteEditor: ({ ref }: { ref: React.Ref<unknown> }) => {
     jest.requireActual("react").useImperativeHandle(ref, () => ({ readBody: mockReadBody }));
     return null;
@@ -44,7 +45,7 @@ jest.setTimeout(20_000);
 
 const note = (id: string, title: string): Note => ({
   id, title, body: [], createdAt: 1, updatedAt: 1, citedRefs: [],
-  sermonDate: null, preacher: null, location: null, scripture: null,
+  sermonDate: null, preacher: null, location: null, scripture: null, notebook: null, tags: [],
 });
 // 기본 목록(최근 200건)에는 없고 검색·필터로만 찾는 노트.
 const recent = note("recent", "최근 노트");
@@ -60,6 +61,8 @@ const repo = {
   update,
   listRecent: async ({ preacher }: { preacher?: string }) => (preacher ? [old] : [recent]),
   listPreacherCounts: async () => [{ name: "김 목사", count: 1 }],
+  listNotebooks: async () => [],
+  listTags: async () => [],
   findById: async (id: string) => (id === "old" ? old : recent),
   searchNotes,
 } as unknown as NoteRepo;

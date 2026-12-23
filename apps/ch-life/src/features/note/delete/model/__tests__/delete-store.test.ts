@@ -12,7 +12,7 @@ function makeNote(id: string): Note {
     sermonDate: null,
     preacher: null,
     location: null,
-    scripture: null,
+    scripture: null, notebook: null, tags: [],
   };
 }
 

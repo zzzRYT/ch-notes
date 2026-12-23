@@ -18,12 +18,14 @@ export {
   type NoteSort,
   type NoteListOptions,
   type PreacherCount,
+  type LabelCount,
 } from "./model/note-repo";
 export {
   makeQuoteBlock,
   withCitationEdition,
   LEGACY_CITATION_EDITION_ID,
 } from "./model/citation";
+export { normalizeLabel, normalizeTags } from "./model/labels";
 export { extractCitedRefs } from "./model/cited-refs";
 export {
   makeSqliteNoteRepo,

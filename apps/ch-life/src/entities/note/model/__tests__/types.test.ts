@@ -12,7 +12,7 @@ describe("domain types", () => {
       sermonDate: null,
       preacher: null,
       location: null,
-      scripture: null,
+      scripture: null, notebook: null, tags: [],
     };
     expect(note.body[0]?.type).toBe("paragraph");
   });
@@ -43,7 +43,7 @@ describe("domain types", () => {
       sermonDate: "2026-05-24",
       preacher: "홍길동 목사",
       location: "본당",
-      scripture: "요 3:16",
+      scripture: "요 3:16", notebook: null, tags: [],
     };
     expect(note.sermonDate).toBe("2026-05-24");
     expect(note.preacher).toBe("홍길동 목사");

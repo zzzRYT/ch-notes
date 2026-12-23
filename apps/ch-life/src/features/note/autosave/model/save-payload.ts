@@ -7,6 +7,8 @@ export type SaveState = {
   preacher: string | null;
   location: string | null;
   scripture: string | null;
+  notebook: string | null;
+  tags: string[];
 };
 
 export type SavePayload = SaveState & { citedRefs: string[] };
@@ -20,5 +22,7 @@ export function buildSavePayload(state: SaveState): SavePayload {
     preacher: state.preacher,
     location: state.location,
     scripture: state.scripture,
+    notebook: state.notebook,
+    tags: state.tags,
   };
 }

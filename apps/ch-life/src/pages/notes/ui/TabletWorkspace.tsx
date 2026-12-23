@@ -30,6 +30,7 @@ import {
   EditorSkeleton,
   NoteEditor,
   saveBeforeSwitch,
+  NoteLabels,
   SermonMetaHeader,
   useNoteDraft,
   type NoteEditorHandle,
@@ -104,6 +105,8 @@ export function TabletWorkspace() {
     preacher,
     location,
     scripture,
+    notebook,
+    tags,
     saveErr,
     setSaveErr,
     flush: flushAutoSave,
@@ -364,20 +367,31 @@ export function TabletWorkspace() {
             body={body}
             onChangeBody={draft.setBody}
             header={
-              <SermonMetaHeader
-                key={selectedId}
-                listPreacherNames={repo.listPreacherNames}
-                title={title}
-                sermonDate={sermonDate}
-                preacher={preacher}
-                location={location}
-                scripture={scripture}
-                onChangeTitle={draft.setTitle}
-                onChangeSermonDate={draft.setSermonDate}
-                onChangePreacher={draft.setPreacher}
-                onChangeLocation={draft.setLocation}
-                onChangeScripture={draft.setScripture}
-              />
+              <>
+                <SermonMetaHeader
+                  key={selectedId}
+                  listPreacherNames={repo.listPreacherNames}
+                  title={title}
+                  sermonDate={sermonDate}
+                  preacher={preacher}
+                  location={location}
+                  scripture={scripture}
+                  onChangeTitle={draft.setTitle}
+                  onChangeSermonDate={draft.setSermonDate}
+                  onChangePreacher={draft.setPreacher}
+                  onChangeLocation={draft.setLocation}
+                  onChangeScripture={draft.setScripture}
+                />
+                <NoteLabels
+                  key={`labels-${selectedId}`}
+                  notebook={notebook}
+                  tags={tags}
+                  listNotebooks={repo.listNotebooks}
+                  listTags={repo.listTags}
+                  onChangeNotebook={draft.setNotebook}
+                  onChangeTags={draft.setTags}
+                />
+              </>
             }
           />
         ) : (

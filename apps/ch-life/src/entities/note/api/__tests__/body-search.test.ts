@@ -186,7 +186,10 @@ describe("기존 노트 재색인", () => {
 
     await runNoteMigrations(adapter);
     expect(await find("옛날글")).toEqual(["a"]);
-    expect(db.prepare("SELECT * FROM notes ORDER BY id").all()).toEqual(before);
+    // 새 컬럼이 기본값으로 붙는 것 말고는 그대로다.
+    expect(db.prepare("SELECT * FROM notes ORDER BY id").all()).toEqual(
+      before.map((row) => ({ ...(row as object), notebook: null, tags: "[]" })),
+    );
 
     writes.length = 0;
     await runNoteMigrations(adapter);

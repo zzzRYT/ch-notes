@@ -99,7 +99,7 @@ test("저장했다 열어도 위치가 남고, 남아 있는 녹음에만 듣기
 test("마크다운 내보내기에는 녹음 위치가 들어가지 않는다", () => {
   const note = (body: BlockNode[]): Note => ({
     id: "n", title: "t", body, createdAt: 0, updatedAt: 0, citedRefs: [],
-    sermonDate: null, preacher: null, location: null, scripture: null,
+    sermonDate: null, preacher: null, location: null, scripture: null, notebook: null, tags: [],
   });
   expect(noteToMarkdown(note([{ type: "paragraph", text: "가", at: { rec: "100", ms: 1 } }]))).toBe(
     noteToMarkdown(note([{ type: "paragraph", text: "가" }])),

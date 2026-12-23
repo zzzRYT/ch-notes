@@ -25,7 +25,8 @@ notes(
   id TEXT PRIMARY KEY, title TEXT, body_json TEXT NOT NULL,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
   cited_refs TEXT NOT NULL DEFAULT '[]',
-  sermon_date TEXT, preacher TEXT, location TEXT, scripture TEXT
+  sermon_date TEXT, preacher TEXT, location TEXT, scripture TEXT,
+  notebook TEXT, tags TEXT NOT NULL DEFAULT '[]'
 )
 idx_notes_created_at (created_at DESC)   -- 목록 정렬
 idx_notes_title
@@ -34,6 +35,7 @@ notes_fts USING fts5(id UNINDEXED, title, body_text, cited_refs, tokenize='unico
 
 - `body_json` = `BlockNode[]`의 JSON 문자열([`CONTRACT-DOMAIN-NOTE`](CONTRACT-DOMAIN-NOTE.md)).
 - `cited_refs` = 문자열 배열의 JSON.
+- `notebook` = 이름 하나 또는 NULL, `tags` = 이름 배열의 JSON([`RULE-NOTE-009`](../rules/note-persistence.md)). 두 컬럼은 FTS에 색인하지 않는다.
 - `sermon_date` = `YYYY-MM-DD` 달력 문자열(타임스탬프 아님).
 - FTS는 `content=` 옵션 없는 **독립 테이블**이며 세 트리거(`notes_ai` / `notes_ad` / `notes_au`)로 동기화한다. `body_text`의 평문은 트리거가 아니라 저장소가 채운다. **빈 문자열은 "아직 색인 안 됨"이라는 뜻이다** — INSERT 트리거가 넣고, UPDATE 트리거가 `body_json`이 바뀔 때 되돌린다([`RULE-SEARCH-008`](../rules/search.md)).
 - `notes_au`는 매 실행 `DROP` 뒤 `CREATE`한다(기존 설치본의 옛 트리거 교체). 나머지 둘은 `IF NOT EXISTS`다. **세 트리거의 이름을 바꾸지 않는다** — 되돌아간 이전 번들이 옛 이름으로 다시 만들어 색인 행이 두 벌이 된다.
