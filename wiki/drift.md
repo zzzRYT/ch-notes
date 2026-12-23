@@ -123,6 +123,8 @@ FSD 전환에서 인용 블록 생성은 `apps/ch-life/src/entities/note/model/c
 
 **2026-09-06에 원인을 걷어냈다** — 루트 `package.json`·`pnpm-lock.yaml`·`pnpm-workspace.yaml`과 `packages/editor-core` 스캐폴드를 `main`에서 제거했다 — 스캐폴드를 `main`에 둘 것인가라는 질문(옛 E15)의 답이다. 앱을 아무도 소비하지 않는 패키지 하나 때문에 세 워크플로가 우회 플래그를 달고 있을 이유가 없다. 플래그도 함께 지웠다. Phase 2를 시작할 때 브랜치에서 다시 세우고, 앱이 실제로 그 패키지를 쓰기 전까지 `main`에 올리지 않는다(`docs/editor-core/extraction-plan.md`).
 
+**1.1.0에서 #84 스캐폴드 복원.** 세 워크플로에 우회 플래그가 남아 있다는 계약 설명을 바로잡았다. 워크스페이스를 `packages/`로 격리해 앱 설치와 분리하고 패키지는 별도 CI 작업에서 검증한다.
+
 ### B19. R2 자격증명 형식 오류로 OTA 실패 — 해소됨
 `hot-updater` 전환 직후 OTA 워크플로가 **같은 지점에서 실패했다**(`33952417840`, `33954929255`).
 
