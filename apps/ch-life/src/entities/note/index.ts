@@ -5,6 +5,7 @@ export type {
   QuoteBlockNode,
   CitationVerse,
   InlineMark,
+  AudioAt,
 } from "./model/types";
 export {
   NoteRepoProvider,

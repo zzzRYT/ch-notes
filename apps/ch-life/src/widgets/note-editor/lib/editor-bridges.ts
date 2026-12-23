@@ -15,6 +15,7 @@ import {
   type BridgeExtension,
 } from "@10play/tentap-editor";
 import type { AnyExtension, Node } from "@tiptap/core";
+import { AudioMarkBridge } from "./audio-bridge";
 import { DocSyncBridge } from "./doc-sync-bridge";
 import { VerseQuoteBridge } from "./verse-bridge";
 
@@ -84,5 +85,6 @@ export const EDITOR_BRIDGES: BridgeExtension[] = [
     (b) => REPLACED.find((r) => r.name === b.name) ?? b,
   ),
   VerseQuoteBridge,
+  AudioMarkBridge,
   DocSyncBridge,
 ];

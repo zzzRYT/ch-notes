@@ -360,6 +360,7 @@ export function TabletWorkspace() {
           <NoteEditor
             key={selectedId}
             ref={editorRef}
+            noteId={selectedId}
             body={body}
             onChangeBody={draft.setBody}
             header={

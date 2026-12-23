@@ -1,4 +1,4 @@
-import type { BlockNode, InlineMark, QuoteBlockNode } from "@/entities/note";
+import type { AudioAt, BlockNode, InlineMark, QuoteBlockNode } from "@/entities/note";
 
 // WebView 에디터(TipTap)의 문서 JSON ↔ 저장 모델 BlockNode[].
 // 저장 형식은 그대로다 — 인라인 강조는 텍스트 안의 `**`·`_`·`++`(RULE-EDIT-010).
@@ -76,9 +76,16 @@ export function markdownToInline(text: string): PMNode[] {
   return nodes;
 }
 
-function paragraph(text: string): PMNode {
+function paragraph(text: string, at?: AudioAt): PMNode {
   const content = markdownToInline(text);
-  return content.length ? { type: "paragraph", content } : { type: "paragraph" };
+  const node: PMNode = content.length ? { type: "paragraph", content } : { type: "paragraph" };
+  return at ? { ...node, attrs: { at } } : node;
+}
+
+// 녹음 시점은 글이 있는 문단·제목의 속성이다(audio-bridge). 빈 문단의 것은 버린다.
+function stamp(node: PMNode | undefined): { at?: AudioAt } {
+  const at = node?.attrs?.at as AudioAt | null | undefined;
+  return at && node?.content?.length ? { at } : {};
 }
 
 // 인용문의 한 줄 = 문단 하나. Enter로 나눈 문단이 저장 때 `\n`으로 합쳐지므로 열 때 되돌린다.
@@ -101,8 +108,9 @@ function itemText(item: PMNode): string {
 function pushList(list: PMNode, out: BlockNode[]): void {
   for (const item of list.content ?? []) {
     const text = itemText(item);
-    if (item.type === "taskItem") out.push({ type: "todo", checked: item.attrs?.checked === true, text });
-    else out.push({ type: "bullet", text });
+    const at = stamp(item.content?.[0]);
+    if (item.type === "taskItem") out.push({ type: "todo", checked: item.attrs?.checked === true, text, ...at });
+    else out.push({ type: "bullet", text, ...at });
     // 중첩 목록은 평탄화한다 — 저장 모델에 들여쓰기가 없다.
     for (const kid of item.content ?? []) {
       if (/List$/.test(kid.type)) pushList(kid, out);
@@ -115,12 +123,12 @@ export function docToBlocks(doc: PMDoc | null | undefined): BlockNode[] {
   for (const node of doc?.content ?? []) {
     switch (node.type) {
       case "paragraph":
-        out.push({ type: "paragraph", text: inlineToMarkdown(node.content) });
+        out.push({ type: "paragraph", text: inlineToMarkdown(node.content), ...stamp(node) });
         break;
       case "heading": {
         const n = Number(node.attrs?.level) || 1;
         const level = (n <= 1 ? 1 : n >= 3 ? 3 : 2) as 1 | 2 | 3;
-        out.push({ type: "heading", level, text: inlineToMarkdown(node.content) });
+        out.push({ type: "heading", level, text: inlineToMarkdown(node.content), ...stamp(node) });
         break;
       }
       case "bulletList":
@@ -129,7 +137,7 @@ export function docToBlocks(doc: PMDoc | null | undefined): BlockNode[] {
         pushList(node, out);
         break;
       case "blockquote":
-        out.push({ type: "blockquote", text: itemText(node) });
+        out.push({ type: "blockquote", text: itemText(node), ...stamp(node.content?.[0]) });
         break;
       case VERSE_NODE:
         out.push(JSON.parse(String(node.attrs?.block)) as QuoteBlockNode);
@@ -154,21 +162,30 @@ export function blocksToDoc(blocks: BlockNode[], labelFor: (ref: string) => stri
       const listType = block.type === "bullet" ? "bulletList" : "taskList";
       const item: PMNode =
         block.type === "bullet"
-          ? { type: "listItem", content: [paragraph(block.text)] }
-          : { type: "taskItem", attrs: { checked: block.checked }, content: [paragraph(block.text)] };
+          ? { type: "listItem", content: [paragraph(block.text, block.at)] }
+          : { type: "taskItem", attrs: { checked: block.checked }, content: [paragraph(block.text, block.at)] };
       if (last?.type === listType) last.content!.push(item);
       else content.push({ type: listType, content: [item] });
       continue;
     }
     switch (block.type) {
       case "paragraph":
-        content.push(paragraph(block.text));
+        content.push(paragraph(block.text, block.at));
         break;
       case "heading":
-        content.push({ ...paragraph(block.text), type: "heading", attrs: { level: block.level } });
+        content.push({
+          ...paragraph(block.text),
+          type: "heading",
+          attrs: { level: block.level, ...(block.at && { at: block.at }) },
+        });
         break;
       case "blockquote":
-        content.push({ type: "blockquote", content: lineParagraphs(block.text) });
+        content.push({
+          type: "blockquote",
+          content: lineParagraphs(block.text).map((line, i) =>
+            i === 0 && block.at ? { ...line, attrs: { at: block.at } } : line,
+          ),
+        });
         break;
       case "quote":
         content.push(verseNode(block, labelFor(block.ref)));

@@ -17,8 +17,16 @@ import {
 } from '@10play/tentap-editor';
 import { makeQuoteBlock, type BlockNode, type QuoteBlockNode } from '@/entities/note';
 import { BUNDLED_EDITION_ID, formatRef, lookupVerses } from '@/entities/scripture';
+import {
+  NoteAudioPanel,
+  recordingSupported,
+  useRecorderStore,
+  useRecordings,
+  type SeekRequest,
+} from '@/features/note/record';
 import { detectRefAtCursor, replaceQuoteRef } from '@/features/scripture/insert';
 import { useTheme } from '@/shared/ui';
+import { setAudioSeekHandler } from '../lib/audio-bridge';
 import { editorHtml } from '../lib/generated/editor-html';
 import { setDocListener, type Caret } from '../lib/doc-sync-bridge';
 import { createDocReadyTimeout } from '../lib/doc-ready-timeout';
@@ -52,6 +60,8 @@ const BODY_MIN_H = 240;
 const DOC_READY_TIMEOUT_MS = 8000;
 
 type Props = {
+  /** 있으면 설교 녹음 조작과 문단의 다시 듣기 버튼을 붙인다. */
+  noteId?: string;
   body: BlockNode[];
   onChangeBody: (next: BlockNode[]) => void;
   header?: React.ReactNode;
@@ -73,7 +83,7 @@ const READ_BODY_TIMEOUT_MS = 1000;
 // 웹뷰는 문서 높이만큼 늘어나고(dynamicHeight) 머리(header)와 함께 바깥 ScrollView
 // 하나로 스크롤된다 — 머리가 화면 위에 고정되어 본문을 가리지 않는다.
 export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichNoteEditor(
-  { body, onChangeBody, header },
+  { noteId, body, onChangeBody, header },
   ref,
 ) {
   const theme = useTheme();
@@ -241,6 +251,31 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
     if (readyRef.current && JSON.stringify(body) !== shownRef.current) push(body);
   }, [body, push]);
 
+  // 녹음 상태를 웹에 알린다 — 새로 쓴 문단에 시점을 남기고, 남은 녹음에만 버튼을 띄운다.
+  const recordings = useRecordings(noteId);
+  // 경과 시간은 구독하지 않는다 — 녹음 중에 에디터가 0.5초마다 다시 그려진다.
+  const recId = useRecorderStore((s) => (s.session?.noteId === noteId ? s.session?.recId : undefined));
+  const paused = useRecorderStore((s) => s.session?.paused);
+  useEffect(() => {
+    if (!ready || !recordingSupported) return;
+    // 경과 시간은 시작·일시정지·재개 때만 보낸다. 그 사이는 웹이 스스로 센다.
+    const s = recId ? useRecorderStore.getState().session : null;
+    editor.setAudioState({
+      recording: s ? { rec: s.recId, ms: s.elapsedMs, running: !s.paused } : null,
+      recs: recordings.map((r) => r.id),
+    });
+  }, [editor, ready, recordings, recId, paused]);
+
+  const [seek, setSeek] = useState<SeekRequest | null>(null);
+  useEffect(() => {
+    let n = 0;
+    setAudioSeekHandler((at) => {
+      editor.blur();
+      setSeek({ ...at, n: (n += 1) });
+    });
+    return () => setAudioSeekHandler(null);
+  }, [editor]);
+
   // 키보드가 가리는 만큼 본문 아래를 늘리고, 에디터에 캐럿이 있으면 그 위로 올린다.
   useEffect(() => {
     const set = (h: number) => {
@@ -288,6 +323,9 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.bg }}>
+      {noteId && recordingSupported && (
+        <NoteAudioPanel key={noteId} noteId={noteId} recordings={recordings} seek={seek} />
+      )}
       <ScrollView
         ref={scrollRef}
         className="flex-1"

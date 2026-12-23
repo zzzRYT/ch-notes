@@ -1,6 +1,10 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { ExpoConfig } from "expo/config";
-import { ConfigPlugin, withAndroidManifest } from "expo/config-plugins";
+import {
+  ConfigPlugin,
+  withAndroidManifest,
+  withDangerousMod,
+} from "expo/config-plugins";
 
 const hotUpdaterChannel = process.env.HOT_UPDATER_CHANNEL ?? "production";
 const hotUpdaterBaseUrl = process.env.HOT_UPDATER_BASE_URL ?? null;
@@ -42,6 +46,37 @@ const withoutAutoScreenReporting: ConfigPlugin = (c) =>
     return m;
   });
 
+// 녹음은 기기에만 둔다 — Android 클라우드 백업에서 뺀다. 넣으면 25MB 한도를 넘겨
+// 노트 DB 백업까지 멈춘다. 새 기기로 직접 옮기는 것(device-transfer)에는 남긴다.
+const BACKUP_EXCLUDE = '<exclude domain="file" path="recordings/"/>';
+const withoutRecordingBackup: ConfigPlugin = (c) =>
+  withDangerousMod(
+    withAndroidManifest(c, (m) => {
+      const app = m.modResults.manifest.application?.[0];
+      if (!app) throw new Error("AndroidManifest has no <application>.");
+      const attrs = app.$ as Record<string, string>;
+      attrs["android:fullBackupContent"] = "@xml/backup_rules";
+      attrs["android:dataExtractionRules"] = "@xml/data_extraction_rules";
+      return m;
+    }),
+    [
+      "android",
+      (m) => {
+        const dir = `${m.modRequest.platformProjectRoot}/app/src/main/res/xml`;
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(
+          `${dir}/backup_rules.xml`,
+          `<full-backup-content>${BACKUP_EXCLUDE}</full-backup-content>\n`,
+        );
+        writeFileSync(
+          `${dir}/data_extraction_rules.xml`,
+          `<data-extraction-rules><cloud-backup>${BACKUP_EXCLUDE}</cloud-backup></data-extraction-rules>\n`,
+        );
+        return m;
+      },
+    ],
+  );
+
 const config: ExpoConfig = {
   name: "씀씀",
   slug: "ch-note",
@@ -73,7 +108,11 @@ const config: ExpoConfig = {
     package: "com.leejaejin.chlife",
     googleServicesFile: googleServicesJson,
     // Firebase Analytics가 병합하는 광고 ID 권한 제거 — 광고 ID 미사용(ADR-0029), Play 선언과 일치
-    blockedPermissions: ["com.google.android.gms.permission.AD_ID"],
+    blockedPermissions: [
+      "com.google.android.gms.permission.AD_ID",
+      // expo-audio가 선언하는 백그라운드 재생 권한 — 쓰지 않는다.
+      "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+    ],
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
       backgroundColor: "#FDF9F4",
@@ -84,6 +123,15 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-router",
+    [
+      "expo-audio",
+      {
+        microphonePermission:
+          "설교를 녹음해 노트와 함께 다시 들을 수 있도록 마이크를 사용합니다. 녹음은 이 기기에만 저장됩니다.",
+        // 화면을 꺼도 녹음이 이어진다(iOS audio 백그라운드 모드, Android 마이크 서비스).
+        enableBackgroundRecording: true,
+      },
+    ],
     ["@hot-updater/react-native", { channel: hotUpdaterChannel }],
     // SPM(dynamic frameworks)은 Expo 54 prebuilt core와 충돌 → CocoaPods + static
     ["@react-native-firebase/app", { ios: { disableSPM: true } }],
@@ -114,4 +162,4 @@ const config: ExpoConfig = {
   },
 };
 
-export default withoutAutoScreenReporting(config);
+export default withoutRecordingBackup(withoutAutoScreenReporting(config));
