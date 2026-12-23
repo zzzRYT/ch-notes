@@ -59,21 +59,49 @@ describe("searchNotes", () => {
     expect(Array.isArray(r)).toBe(true);
   });
 
-  it("최신 updated_at 우선", async () => {
+  it("전체 노트에 설교자와 검색 및 정렬을 적용한 뒤 200건을 자른다", async () => {
     const repo = setup();
-    const a = await repo.create({
-      title: "alpha",
-      body: [],
-      citedRefs: [],
-    });
-    await new Promise((r) => setTimeout(r, 5));
-    const b = await repo.create({
-      title: "alphabet",
-      body: [],
-      citedRefs: [],
-    });
-    const r = await repo.searchNotes("alpha");
-    expect(r[0]?.id).toBe(b);
-    expect(r[1]?.id).toBe(a);
+    const seed = {
+      title: "주일", body: [], citedRefs: [], preacher: "김 목사",
+      scripture: null, location: null, sermonDate: null,
+    };
+    const raw = "  김\t  목사  ";
+    await repo.restore({ ...seed, id: "old", preacher: raw, createdAt: 1, updatedAt: 500 });
+    await repo.restore({ ...seed, id: "new", createdAt: 2, updatedAt: 2 });
+    await repo.restore({ ...seed, id: "other", title: "수요", createdAt: 3, updatedAt: 3 });
+    await repo.restore({ ...seed, id: "blank", preacher: "  ", createdAt: 4, updatedAt: 4 });
+    for (let i = 5; i <= 205; i++) {
+      await repo.restore({ ...seed, id: String(i), preacher: "이 목사", createdAt: i, updatedAt: i });
+    }
+
+    expect(await repo.listPreacherCounts()).toEqual([
+      { name: "이 목사", count: 201 }, { name: "김 목사", count: 3 },
+    ]);
+    const byName = { preacher: "김 목사" };
+    const edited = { ...byName, sortBy: "updatedAt" } as const;
+    const ids = (rows: { id: string }[]) => rows.map((n) => n.id);
+    const recent = await repo.searchNotes("주일");
+    expect(recent).toHaveLength(200);
+    expect(ids(recent)).not.toContain("old");
+    expect(ids(await repo.searchNotes("주일", byName))).toEqual(["new", "old"]);
+    expect(ids(await repo.searchNotes("주일", edited))).toEqual(["old", "new"]);
+    expect(ids(await repo.listRecent({ limit: 200, ...byName }))).toEqual(["other", "new", "old"]);
+    expect(ids(await repo.listRecent({ limit: 2, ...edited }))).toEqual(["old", "other"]);
+    expect((await repo.listRecent({ limit: 200, sortBy: "updatedAt" }))[0]?.id).toBe("old");
+    expect((await repo.searchNotes("주일", { sortBy: "updatedAt" }))[0]?.id).toBe("old");
+    expect((await repo.findById("old"))?.preacher).toBe(raw);
+    expect(await repo.searchNotes("주일", { preacher: "없음" })).toEqual([]);
+  });
+
+  it("수정·삭제·복원 뒤 설교자 편수와 필터를 다시 계산한다", async () => {
+    const repo = setup();
+    const id = await repo.create({ body: [], citedRefs: [], preacher: "김" });
+    await repo.update(id, { preacher: "이" });
+    expect(await repo.listPreacherCounts()).toEqual([{ name: "이", count: 1 }]);
+    const deleted = await repo.delete(id);
+    expect(await repo.listPreacherCounts()).toEqual([]);
+    await repo.restore(deleted!);
+    expect(await repo.listRecent({ limit: 200, preacher: "김" })).toEqual([]);
+    expect(await repo.listRecent({ limit: 200, preacher: "이" })).toEqual([deleted]);
   });
 });

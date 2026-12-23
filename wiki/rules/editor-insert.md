@@ -174,23 +174,22 @@ confidence: 코드추론
 id: RULE-EDIT-008
 policy: POL-NOTE-001
 requirement: SHOULD
-statement: 문단 텍스트는 입력이 멈춘 뒤 800ms에 블록 배열로 반영되고, 노트 전체는 그로부터 500ms 뒤 DB에 저장된다. 성공은 알리지 않고 실패만 상단 배너로 알린다. 에디터 상단에는 완료·키보드 닫기 버튼을 두지 않는다.
+statement: WebView 본문은 입력이 멈추고 조합 중이 아니면 500ms 뒤 블록 배열로 반영되고, 노트 전체는 그로부터 500ms 뒤 DB에 저장된다. 성공은 알리지 않고 실패만 상단 배너로 알린다. 에디터 상단에는 완료·키보드 닫기 버튼을 두지 않는다.
 implemented_by:
-  - apps/ch-life/src/widgets/note-editor/ui/ParagraphInput.tsx (COMMIT_DEBOUNCE_MS = 800)
+  - apps/ch-life/src/widgets/note-editor/lib/doc-sync-bridge.ts (DEBOUNCE_MS = 500)
   - apps/ch-life/src/features/note/autosave/model/useAutoSave.ts (delayMs = 500)
   - apps/ch-life/src/widgets/note-editor/model/useNoteDraft.ts (폰·태블릿 공통 배선)
   - apps/ch-life/src/pages/note-editor/ui/NoteEditorPage.tsx (완료·키보드 닫기 버튼 없음)
 verified_by:
   - test: apps/ch-life/src/features/note/autosave/model/__tests__/useAutoSave-payload.test.ts
-  - manual: 입력 중단 후 약 1.3초 뒤 저장, 앱 재시작 시 보존
+  - test: apps/ch-life/src/widgets/note-editor/model/__tests__/useNoteDraft.test.tsx
+  - manual: 입력 중단 후 약 1초 뒤 저장, 앱 재시작 시 보존
 confidence: 코드추론
 ```
 
-문단마다 `TextInput`이 별개이므로, 매 키 입력마다 상위 상태를 갱신하면 형제 블록이 전부 리렌더된다. 그래서 문단 안에서는 로컬 상태로 타이핑하고 **멈춘 뒤에만** 위로 올린다(코드 주석: `ParagraphInput`은 memo, 콜백은 `bodyRef`로 안정화).
+한글 조합 중에는 WebView가 전송을 미룬다. 입력 직후 화면을 떠날 때는 [`RULE-EDIT-018`](#rule-edit-018--화면을-떠나기-전에-마지막-입력까지-저장하고-실패하면-남는다)에 따라 마지막 입력을 저장한다.
 
-최악의 경우 입력 후 저장까지 **약 1.3초**가 비어 있다. 이 사이에 앱이 강제 종료되면 마지막 문단 입력이 사라질 수 있다. 다만 포커스를 잃을 때(`onBlur`)와 backspace 병합 시에는 디바운스를 취소하고 즉시 반영하므로, 화면을 벗어나는 정상 경로에서는 손실이 없다. ⚠️ 이는 네이티브 `ParagraphInput` 기준이며, WebView 에디터에서는 화면을 떠날 때 자동저장 타이머가 취소돼 손실이 있었다 — [`RULE-EDIT-018`](#rule-edit-018--화면을-떠나기-전에-마지막-입력까지-저장하고-실패하면-남는다)이 막는다.
-
-v1 spec 3.5의 "500ms 후 전체 덮어쓰기"와 달리, 실제로는 **해당 노트 row만** UPDATE 한다.
+자동저장과 화면 전환 직전 저장 모두 불러온 초안이나 마지막으로 저장한 값과 저장 내용이 같으면 UPDATE를 생략한다. 열람만으로 수정일 순서가 바뀌는 일을 막는다. 저장에 실패한 값은 다시 저장할 수 있다.
 
 ## RULE-EDIT-009 · citedRefs는 저장할 때 본문에서 재계산한다
 
@@ -222,8 +221,11 @@ statement: 굵게·기울임·밑줄은 별도 스팬 모델이 아니라 블록
 implemented_by:
   - apps/ch-life/src/entities/note/model/types.ts (InlineMark)
   - apps/ch-life/src/entities/note/lib/inline-marks.ts
+  - apps/ch-life/src/widgets/note-editor/lib/rich-doc.ts (에디터 문서 ↔ 저장 텍스트)
 verified_by:
   - test: apps/ch-life/src/entities/note/lib/__tests__/inline-marks.test.ts
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/rich-doc.test.ts
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#강조 세 개를 겹쳐도 유지된다
 confidence: 기록됨
 source:
   - apps/ch-life/src/entities/note/model/types.ts 주석 (스팬 모델을 피한 이유)
@@ -233,31 +235,47 @@ source:
 
 대가: 사용자가 본문에 문자 그대로 `**`를 쓰면 강조로 해석된다. 이스케이프 수단은 없다.
 
-입력은 키보드 위 서식 툴바로 한다([`RULE-EDIT-015`](#rule-edit-015--서식-툴바는-선택-영역을-구분자로-감싼다)). 편집 중에도 구분자는 **숨기지 않고** 보여준다 — 화면의 문자열과 저장 문자열이 글자 단위로 같아서 선택 위치를 변환할 필요가 없다([`ADR-0026`](../decisions/ADR-0026-visible-inline-delimiters.md)). 기울임(`_…_`)은 저장·내보내기·가져오기는 되지만 **화면에 기울어져 보이지 않는다**(한글 글꼴에 기울임 자형이 없고, 번들 글꼴이 없어 라틴 글자도 iOS에서 기울지 않았다). 짝이 없는 구분자(`snake_case`의 `_`)는 강조로 해석하지 않는다(`tokenizeInlineMarks`).
+구분자 글자가 든 평문도 같다 — `a_b_c`를 치거나 붙여넣으면 다시 열 때 `b`가 기울임이 되고 `_` 두 개가 사라진다. 저장 형식의 한계라 이 형식을 유지하는 한 남는다.
 
-## RULE-EDIT-011 · 메타 헤더 이동 순서
+**WebView 에디터(현재 앱).** 입력은 키보드 위 서식 툴바([`RULE-EDIT-015`](#rule-edit-015--서식-툴바는-저장되는-서식만-보인다)), `**굵게**`·`_기울임_`·`++밑줄++` 입력 단축, Cmd+B/I/U로 한다. 편집 중에는 구분자가 보이지 않고 실제 서식으로 보인다. 저장할 때 `inlineToMarkdown`이 구분자를 붙이고, 열 때 `markdownToInline`이 걷어낸다. 짝이 없는 구분자(`snake_case`의 `_`)는 강조로 해석하지 않는다.
+
+구분자를 숨기지 않는다는 [`ADR-0026`](../decisions/ADR-0026-visible-inline-delimiters.md)은 앱에 연결되지 않은 네이티브 에디터의 결정이다([`drift.md`](../drift.md) B32).
+
+## RULE-EDIT-011 · 메타 헤더 이동 순서와 설교자 후보
 
 ```yaml
 id: RULE-EDIT-011
 policy: POL-NOTE-002
 requirement: MUST
-statement: 설교 메타 필드는 제목 → 날짜 → 설교자 → 장소 → 생명양식 순으로 Return 키로 이동하고, 마지막 필드에서 Return을 누르면 본문 첫 문단으로 포커스가 넘어간다.
+statement: 폰과 태블릿에서 설교자는 직접 입력하거나 기존 노트의 이름을 선택한다. Return은 후보를 선택하지 않고 제목 → 날짜 → 설교자 → 장소 → 생명양식 순으로 이동한다. 폰은 마지막 칸에서 본문 시작으로 이동한다.
 implemented_by:
   - apps/ch-life/src/widgets/note-editor/lib/field-nav.ts
+  - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (listPreacherNames)
+  - apps/ch-life/src/widgets/note-editor/model/useNoteDraft.ts (setPreacher)
+  - apps/ch-life/src/pages/note-editor/ui/NoteEditorPage.tsx
+  - apps/ch-life/src/pages/notes/ui/TabletWorkspace.tsx
   - apps/ch-life/src/widgets/note-editor/ui/SermonMetaHeader.tsx
   - apps/ch-life/src/widgets/note-editor/ui/DatePickerModal.tsx
 verified_by:
   - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/field-nav.test.ts
   - test: apps/ch-life/src/widgets/note-editor/ui/__tests__/SermonMetaHeader.test.tsx
-  - manual: 외장 키보드(Android·iPad)에서 제목 칸 Tab → 날짜 → 달력 버튼 → 설교자 → 장소 → 생명양식 → 본문, Shift+Tab 역순
+  - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts#note-repo listPreacherNames
+  - manual: 폰과 태블릿에서 큰 글씨로 후보 줄바꿈 확인, 키보드가 열린 채 한 번 탭해 선택한 뒤 Return으로 장소 이동, 다시 열어 저장값 확인
+  - manual: VoiceOver로 설교자 입력 안내와 각 후보의 이름·버튼 역할을 확인하고 이중 탭으로 선택
+  - manual: 외장 키보드(Android·iPad)에서 제목 칸 Tab → 날짜 → 달력 버튼 → 설교자 → 장소 → 생명양식, Shift+Tab 역순
   - manual: 달력 버튼에서 Enter/Space → 달력 열림 → 방향키/Tab·Enter로 날짜 선택 또는 Esc로 닫기 → 포커스가 날짜 칸으로 복귀
 confidence: 기록됨
 source:
   - docs/plans/2026-05-24-sermon-meta-header.md Task 8, Task 10
   - https://github.com/zzzRYT/ch-notes/issues/131
+  - https://github.com/zzzRYT/ch-notes/issues/87
 ```
 
-외장 키보드나 소프트 키보드의 "다음" 키만으로 헤더 다섯 칸을 지나 본문까지 갈 수 있어야 한다는 요구다. 본문 진입 대상은 `body`에서 **첫 번째 문단 블록**이며, 문단이 하나도 없으면(`-1`) 아무 일도 하지 않는다.
+폰에서는 마지막 칸의 Return이 WebView의 `editor.focus('start')`를 호출한다. 태블릿은 마지막 칸에서 본문으로 포커스를 넘기지 않는다([drift B7](../drift.md)).
+
+설교자 칸에 포커스가 오면 [`listPreacherNames()`](../contracts/CONTRACT-NOTE-REPO.md)로 후보를 한 번 읽는다. 빈 칸에는 최근 이름을, 입력 중에는 앞뒤 공백과 연속 공백을 정리한 입력이 포함된 이름을 대소문자 구분 없이 최대 3개 보여준다. 현재 입력과 완전히 같은 이름은 뺀다. 조회에 실패하거나 일치하는 이름이 없으면 후보 없이 직접 입력한다.
+
+후보 버튼을 누르면 현재 노트의 설교자만 직접 입력과 같은 `setPreacher`로 바꿔 자동저장한다. 후보는 닫히고 포커스는 그대로여서 이어서 수정하거나 Return으로 장소로 이동할 수 있다. 포커스를 벗어나면 늦게 끝나는 조회도 무시한다.
 
 메타 헤더는 스크롤 콘텐츠 상단에 놓여 본문과 함께 스크롤되어 올라간다 — 고정 헤더가 아니다.
 
@@ -289,7 +307,7 @@ source:
 
 날짜를 **타임스탬프가 아니라 달력 문자열로** 저장하는 이유는 타임존 이동 시 날짜가 하루 밀리는 것을 막기 위해서다(계획 문서에 "타임존 안전한 달력 문자열"로 명시).
 
-달력 모달로 고른 값은 타이핑 중인 값을 이긴다. 그렇지 않으면 이후 blur가 낡은 입력으로 선택을 덮어쓴다(코드 주석).
+날짜에서 설교자로 이동할 때도 날짜 입력을 먼저 확정한다. 달력 모달로 고른 값은 타이핑 중인 값을 이긴다. 그렇지 않으면 이후 blur가 낡은 입력으로 선택을 덮어쓴다(코드 주석).
 
 ## RULE-EDIT-013 · 생명양식은 실제 본문이 있을 때만 확인 표시
 
@@ -311,7 +329,7 @@ source:
 
 검증은 참조 형식이 아니라 **본문이 실제로 조회되는지**로 한다. 실패해도 막지 않는다 — `요한계시록 전체`처럼 자유 형식으로 적는 경우를 허용하기 위해서다. 체크 표시는 "확인됨"이지 "올바름"이 아니다.
 
-생명양식은 본문 중 인용(`citedRefs`)과 별개의 필드이며, 검색 색인에 들어가지 않는다(계획 문서에서 YAGNI로 명시적 제외).
+설교자 후보 선택은 생명양식 입력과 확인 표시를 바꾸지 않는다. 생명양식은 본문 중 인용(`citedRefs`)과 별개의 필드이며, 검색 색인에 들어가지 않는다(계획 문서에서 YAGNI로 명시적 제외).
 
 ## RULE-EDIT-014 · 인용을 눌러 참조를 바꾼다
 
@@ -344,65 +362,62 @@ confidence: 기록됨
 - 인용 **삭제** 버튼은 없다. 지우는 길은 여전히 RULE-EDIT-004 하나다.
 - 판본(`editionId`)은 번들 판본으로 새로 찍힌다. 판본을 고르는 UI는 없다.
 
-## RULE-EDIT-015 · 서식 툴바는 선택 영역을 구분자로 감싼다
+## RULE-EDIT-015 · 서식 툴바는 저장되는 서식만 보인다
 
 ```yaml
 id: RULE-EDIT-015
 policy: POL-NOTE-001
 requirement: MUST
-statement: 본문 문단에 포커스가 있으면 키보드 위에 굵게·밑줄·글머리 목록 버튼이 뜬다(기울임 버튼은 없다). 강조 버튼은 선택 영역을 해당 구분자로 감싸고, 이미 감싸져 있으면 벗긴다. 선택이 없으면 빈 구분자 쌍을 넣어 캐럿을 그 안에 두고, 켜진 강조의 닫는 구분자 바로 앞이면 캐럿을 그 뒤로 옮긴다(강조 끄기). 캐럿 위치에서 켜져 있는 강조는 버튼이 켜진 모양으로 보인다.
+statement: 본문에 포커스가 있고 키보드가 떠 있으면 키보드 위에 굵게·기울임·밑줄·제목 1–3·글머리 목록·할 일·인용문·실행 취소·다시 실행·키보드 닫기 버튼이 뜬다. 서식 버튼으로 적용한 것은 모두 저장하고 다시 열어도 그대로다. 저장하지 못하는 서식(링크·취소선·코드·번호 목록·제목 4–6·들여쓰기)의 버튼은 없다. 모든 버튼은 한국어 접근성 라벨과 켜짐·사용 불가 상태를 가진다.
 implemented_by:
-  - apps/ch-life/src/entities/note/lib/inline-marks.ts (toggleInlineMark, marksAt, tokenizeInlineMarks)
-  - apps/ch-life/src/widgets/note-editor/ui/NoteEditor.tsx (FormatToolbar)
-  - apps/ch-life/src/widgets/note-editor/ui/ParagraphInput.tsx (applyMark, renderInlineRuns)
+  - apps/ch-life/src/widgets/note-editor/lib/toolbar-items.ts (버튼 목록)
+  - apps/ch-life/src/widgets/note-editor/ui/EditorToolbar.tsx
+  - apps/ch-life/src/widgets/note-editor/ui/RichNoteEditor.tsx
 verified_by:
-  - test: apps/ch-life/src/entities/note/lib/__tests__/inline-marks.test.ts#toggleInlineMark
-  - manual: 단어를 선택하고 굵게 → 굵게 보이고 다시 누르면 풀린다. 선택 없이 굵게 → 입력 → 굵게 → 입력하면 앞은 굵게, 뒤는 보통 (iOS 시뮬레이터 13 mini, 2026-09-26)
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#툴바
+  - test: apps/ch-life/src/widgets/note-editor/ui/__tests__/EditorToolbar.test.tsx
+  - manual: 버튼마다 적용 → 나갔다 다시 열기 → 유지, 가로 스크롤로 끝 버튼까지 닿기, 키보드 닫기, VoiceOver·TalkBack이 읽는 이름 (미확인 — 실기기 필요)
 confidence: 기록됨
 source:
-  - docs/reverse-planning/spirit-notes.md §9 E1
+  - https://github.com/zzzRYT/ch-notes/issues/85
 ```
 
-Spirit Notes 역기획(§6)에서 가져온 동작이다. 다만 "켜 두고 타이핑"(typing attribute)은 흉내 내지 않는다 — 선택 없이 누르면 `**|**`처럼 빈 쌍이 들어가 그 안에 치는 방식이다. 구분자가 보이므로 사용자가 무엇이 일어났는지 볼 수 있다.
+2026-12-22 이전에는 tentap의 `DEFAULT_TOOLBAR_ITEMS`를 그대로 써서, 링크·취소선·코드·번호 목록·제목 4–6을 눌러 적용할 수 있지만 다시 열면 사라졌다(#85). 버튼만 빼지 않고 스키마에서도 뺀다([`RULE-EDIT-019`](#rule-edit-019--에디터는-저장할-수-있는-서식만-담는다)).
 
-**기울임 버튼을 뺀 이유.** 시뮬레이터에서 `_…_` 구간이 한글·라틴 모두 기울지 않았다. 앱은 글꼴을 번들하지 않아(`font-body`는 CSS 스택 문자열) iOS가 시스템 글꼴로 대체하고, 한글 시스템 글꼴에는 기울임 자형이 없다. 눌러도 변화가 없는 버튼은 어르신 사용자에게 고장으로 보인다.
+- tentap `Toolbar`를 쓰지 않는 이유는 둘이다. 버튼에 접근성 라벨을 넣을 길이 없고, 제목 메뉴(`HEADING_ITEMS`)에 H4–H6이 고정돼 있다.
+- 버튼을 더하려면 `TOOLBAR_ITEMS`에 더한다. 켜짐 상태가 있는 버튼은 왕복 테스트가 자동으로 붙는다.
+- 버튼은 44pt다. 화면보다 길어 가로로 스크롤되고, 키보드 닫기는 오른쪽 끝에 고정된다.
+- 하드웨어 키보드만 쓰는 동안(소프트 키보드 없음)에는 뜨지 않는다. tentap 툴바와 같은 조건이다.
 
-툴바는 `react-native-keyboard-controller`의 `KeyboardStickyView`다(이미 쓰는 의존성, OTA 가능). 버튼은 44pt 이상이다.
+**네이티브 에디터(앱에 연결되지 않음 — [`drift.md`](../drift.md) B32).** `NoteEditor.tsx`의 `FormatToolbar`는 선택 영역을 구분자로 감싸는 방식이고 기울임 버튼이 없다. 순수 로직은 `inline-marks.test.ts`가 지킨다.
 
-## RULE-EDIT-016 · 글머리 목록은 한 줄 한 블록이다
+## RULE-EDIT-016 · 글머리·할 일은 한 항목이 한 블록이다
 
 ```yaml
 id: RULE-EDIT-016
 policy: POL-NOTE-001
 requirement: MUST
-statement: 목록 버튼은 캐럿이 있는 줄 하나만 글머리(bullet) 블록으로 떼어 내고, 글머리에서 다시 누르면 문단으로 되돌린다. 글머리에서 Return은 다음 글머리를 만들고, 빈 글머리에서 Return은 목록을 끝내 그 자리를 빈 문단으로 바꾼다. 글머리 맨 앞 backspace는 글머리를 문단으로 바꾼다. 글머리 안에서 참조가 확정되면 앞부분은 글머리로 남고 뒷부분은 문단이 된다.
+statement: 글머리·할 일의 항목은 문단 하나만 담고 들여쓰기가 없다. 항목에서 Return은 다음 항목을 만들고, 빈 항목에서 Return은 목록을 끝내 빈 문단으로 나온다. 항목 맨 앞 backspace는 앞 항목과 글자를 합치고, 첫 항목이면 문단으로 바꾼다. Tab은 들여쓰지 않는다. 항목 안에서 참조가 확정되면 앞부분은 항목으로 남고 뒷부분은 문단이 된다.
 implemented_by:
-  - apps/ch-life/src/widgets/note-editor/lib/list-blocks.ts
-  - apps/ch-life/src/widgets/note-editor/ui/NoteEditor.tsx (applyListEdit, handleNewline, handleBackspaceAtStart)
-  - apps/ch-life/src/features/scripture/insert/model/split-paragraph.ts
-  - apps/ch-life/src/widgets/note-editor/lib/verse-insert.ts (WebView 에디터의 글머리·할 일 안 확정)
+  - apps/ch-life/src/widgets/note-editor/lib/editor-bridges.ts (flatItem)
+  - apps/ch-life/src/widgets/note-editor/lib/rich-doc.ts (항목 ↔ bullet·todo 블록)
+  - apps/ch-life/src/widgets/note-editor/lib/verse-insert.ts (글머리·할 일 안 확정)
 verified_by:
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#목록 편집
   - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/verse-insert.test.ts
-  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/list-blocks.test.ts#toggleBullet
-  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/list-blocks.test.ts#splitBulletLines
-  - test: apps/ch-life/src/features/scripture/insert/model/__tests__/split-paragraph.test.ts
-  - manual: 목록 전환·Return·빈 항목 Return·맨 앞 backspace, 앱 재실행 후 유지 (iOS 시뮬레이터 13 mini·iPad Pro 13, 2026-09-26)
 confidence: 기록됨
 source:
   - docs/reverse-planning/spirit-notes.md §9 E2
+  - https://github.com/zzzRYT/ch-notes/issues/85
 ```
 
-문단 블록은 여러 줄을 담지만 글머리는 한 줄이다 — 마크다운 `- 텍스트`가 한 줄이기 때문이다([`CONTRACT-MD-NOTE`](../contracts/CONTRACT-MD-NOTE.md)). 그래서 글머리 입력칸은 개행을 받으면 스스로 늘어나지 않고 본문을 줄 단위 블록으로 쪼갠다(여러 줄 붙여넣기도 같다).
+저장 모델에 들여쓰기가 없다. 전에는 Tab·들여쓰기 버튼·붙여넣기로 중첩 목록이 만들어져 보였지만 다시 열면 평평해졌다. 이제 처음부터 평평하게 보인다.
 
-블록 수가 바뀌는 편집(목록, 인용 삽입)은 에디터의 **세대 번호를 올려 입력칸을 모두 다시 마운트한다.** 입력칸은 인덱스로 키가 잡혀 있고 포커스 중에는 바깥 텍스트를 무시하므로, 그대로 두면 쪼개진 문단이 옛 글자를 계속 보여 준다. 인용 삽입도 같은 이유로 세대를 올린다 — 전에는 아래에 블록이 더 있으면 `idx + 2` 자리 입력칸이 이미 마운트되어 있어 캐럿이 인용 아래로 가지 않았다([`RULE-EDIT-003`](#rule-edit-003--삽입-후-캐럿은-인용-다음-문단), 시뮬레이터에서 재현·수정 확인).
+**항목 안에서 참조를 확정하면.** 글머리·할 일 항목 안에서 참조가 확정되면 앞부분은 원래 항목으로 남고, 인용 카드가 최상위로 나오고, 뒷부분은 문단이 된다(저장 결과: `bullet|todo` → `quote` → `paragraph`). 항목이 여러 개인 목록의 **가운데 항목**에서 확정하면 **목록이 둘로 갈라진다** — 위쪽 목록은 앞 항목들 + 앞부분, 아래쪽 목록은 뒷부분 항목을 문단으로 꺼낸 나머지 항목들이다(첫 항목만 문단이 되고 나머지는 목록으로 남는다). 항목 맨 앞에서 확정하면 빈 항목이 카드 앞에 남고, 맨 끝이면 카드 뒤에 빈 문단이 생겨 캐럿이 거기로 간다.
 
-목록 버튼은 에디터가 들고 있는 활성 입력칸의 글자(`ActiveInputState.text`)로 줄을 나눈다. 이 값은 선택 이벤트에서도 갱신되므로 **렌더 상태가 아니라 `textRef`에서 읽어야 한다** — 선택 이벤트는 그 키 입력의 리렌더보다 먼저 와서, 상태로 채우면 한 글자 늦는다. iPad 시뮬레이터에서 한글을 치자마자 목록을 누르면 마지막 음절이 사라지는 것으로 재현·수정했다.
+**네이티브 에디터(앱에 연결되지 않음 — [`drift.md`](../drift.md) B32).** 같은 규칙을 `list-blocks.ts`·`split-paragraph.ts`가 블록 배열 위에서 구현하고, `list-blocks.test.ts`·`split-paragraph.test.ts`가 지킨다. 맨 앞 backspace는 첫 항목이 아니어도 문단으로 바꾸는 점이 다르다.
 
-⚠️ 다시 마운트하는 순간(목록 편집·인용 삽입) 입력칸이 포커스를 잃었다가 다음 프레임에 되찾는다. 그 사이의 키 입력은 사라질 수 있고(시뮬레이터에서 키를 몰아 보낼 때 재현), 실기기에서 소프트웨어 키보드가 잠깐 내려갔다 올라오는지는 **확인이 필요하다.**
-
-**WebView 에디터(현재 앱)에서의 같은 동작.** 글머리·할 일 항목 안에서 참조가 확정되면 앞부분은 원래 항목으로 남고, 인용 카드가 최상위로 나오고, 뒷부분은 문단이 된다(저장 결과: `bullet|todo` → `quote` → `paragraph`). 항목이 여러 개인 목록의 **가운데 항목**에서 확정하면 **목록이 둘로 갈라진다** — 위쪽 목록은 앞 항목들 + 앞부분, 아래쪽 목록은 뒷부분 항목을 문단으로 꺼낸 나머지 항목들이다(첫 항목만 문단이 되고 나머지는 목록으로 남는다). 항목 맨 앞에서 확정하면 빈 항목이 카드 앞에 남고, 맨 끝이면 카드 뒤에 빈 문단이 생겨 캐럿이 거기로 간다.
-
-번호 목록·들여쓰기·체크리스트는 만들지 않았다.
+번호 목록은 만들지 않았다.
 
 ## RULE-EDIT-017 · doc-ready가 안 오면 에러 UI를 보여준다
 
@@ -437,12 +452,14 @@ statement: 노트 에디터 화면은 헤더 뒤로 버튼·기기 뒤로·뒤�
 implemented_by:
   - apps/ch-life/src/pages/note-editor/model/useSaveBeforeLeave.ts (beforeRemove 가로채기)
   - apps/ch-life/src/pages/note-editor/ui/NoteEditorPage.tsx (삭제 뒤 skip)
+  - apps/ch-life/src/pages/notes/ui/TabletWorkspace.tsx (saveBeforeSwitch)
   - apps/ch-life/src/widgets/note-editor/model/save-live.ts (에디터 본문을 읽어 flush)
   - apps/ch-life/src/widgets/note-editor/ui/RichNoteEditor.tsx (readBody — 웹뷰 무응답은 1초 뒤 포기)
   - apps/ch-life/src/features/note/autosave/model/useAutoSave.ts (flush(live) — 화면 상태 대신 live 본문 저장)
 verified_by:
   - test: apps/ch-life/src/pages/note-editor/model/__tests__/useSaveBeforeLeave.test.tsx
   - test: apps/ch-life/src/features/note/autosave/model/__tests__/useAutoSave-flush.test.tsx
+  - test: apps/ch-life/src/pages/notes/ui/__tests__/note-search.test.tsx#설교자와 수정일을 검색에 함께 적용하고 전체로 해제한다
   - manual: 입력 직후 헤더 버튼·기기 뒤로·제스처로 나갔다 돌아와 마지막 글자가 남아 있는지, iOS 한글 조합 중 readBody가 글자를 삼키지 않는지, 비행기 모드에서 저장이 실패할 때의 동작 (미확인 — 실기기 필요)
 confidence: 코드추론
 source:
@@ -451,6 +468,8 @@ source:
 
 자동저장은 화면을 떠날 때 대기 타이머를 **취소**하므로([`RULE-EDIT-008`](#rule-edit-008--자동저장은-두-단계-디바운스)), 이 규칙이 없으면 입력 후 최대 약 1초의 마지막 입력이 사라진다. WebView 에디터는 입력이 멈춘 뒤 500ms에야 RN으로 본문을 보내기 때문에 `useAutoSave`의 `flush()`만으로는 부족하다 — 에디터가 가진 본문을 직접 읽어(`readBody`) 그 본문으로 저장한다. 읽지 못하면(웹뷰 미준비·1초 무응답) RN 상태로 저장한다.
 
+[성경 인용 노트](bible-reader.md)로 바꿀 때도 폰·태블릿 모두 마지막 본문을 읽고 저장한다. 태블릿은 목록·검색·필터에서 다른 노트를 선택하거나, 새 노트를 만들거나, 복원된 노트로 전환하거나, 가져오기를 시작할 때도 같다. 본문 읽기나 저장에 실패하면 기존 편집기를 유지하고 다시 시도하도록 한다. 필터를 바꾸는 것만으로는 편집 중인 노트가 바뀌지 않는다. 가져오기가 현재 노트를 덮어쓰면 다시 읽는다.
+
 이 규칙은 노트 편집 화면 전체에 적용된다. 폰의 노트 목록으로 돌아가는 기본 경로도 같은 화면을 거치므로 함께 보장된다.
 
 ⚠️ 삭제 직전의 저장(폰 `deleteNote`, 태블릿 `handleDelete`)은 아직 `flush()`만 부르므로 에디터에만 있는 마지막 입력은 포함하지 않는다. 삭제를 되돌리면 그 입력이 빠진 노트가 복원될 수 있다.
@@ -458,3 +477,42 @@ source:
 ⚠️ 저장이 계속 실패하면 이 화면을 떠날 방법이 없다(오류 배너만 보이고 "저장하지 않고 나가기"가 없다). 탈출구를 둘지는 정해지지 않았다.
 
 ⚠️ `readBody`는 떠나는 순간 `editor.getJSON()`을 호출한다. iOS 한글 조합 중 이 호출이 조합 중인 글자를 삼키는지는 **확인하지 못했다.**
+
+## RULE-EDIT-019 · 에디터는 저장할 수 있는 서식만 담는다
+
+```yaml
+id: RULE-EDIT-019
+policy: POL-NOTE-001
+requirement: MUST
+statement: WebView 에디터의 스키마에는 BlockNode와 인라인 강조로 저장되는 서식만 있다. 저장하지 못하는 서식은 툴바·입력 단축·하드웨어 단축키·붙여넣기 어느 길로도 화면에 나타나지 않으며, 그때 글자는 지우지 않고 지원하는 모양으로 바꿔 남긴다.
+implemented_by:
+  - apps/ch-life/src/widgets/note-editor/lib/editor-bridges.ts
+  - apps/ch-life/editor-web/AdvancedEditor.tsx
+  - apps/ch-life/editor-web/extensions.ts (HardwareFormatKeys)
+  - apps/ch-life/src/widgets/note-editor/lib/rich-doc.ts (인용문 줄 ↔ 문단)
+verified_by:
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#스키마에는 저장할 수 있는 서식만 있다
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#입력 단축
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#하드웨어 단축키
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts#붙여넣기
+  - manual: iOS·Android에서 웹페이지·메모 앱의 서식 있는 글 붙여넣기, iPad 하드웨어 키보드 단축키 (미확인 — 실기기 필요)
+confidence: 기록됨
+source:
+  - https://github.com/zzzRYT/ch-notes/issues/85
+```
+
+| 들어온 것 | 결과 |
+|---|---|
+| `~~x~~`·`` `x` ``·`1. `·`#### `·`==x==`·주소를 직접 입력 | 친 글자 그대로 문단에 남는다 |
+| 취소선·코드·번호 목록·H4–H6 단축키, iPad의 `beforeinput(format…)` | 아무 일도 하지 않는다 |
+| 취소선·코드·글자색·형광펜 붙여넣기 | 글자만 남는다 |
+| 링크 붙여넣기 | 보이는 글자만 남는다. **보이지 않는 주소(`href`)는 버린다** |
+| 번호 목록 붙여넣기 | 글머리 목록. 목록이 매기던 번호는 남지 않는다 |
+| H4–H6 붙여넣기 | 문단 |
+| 중첩 목록, 항목 안 여러 문단 붙여넣기 | 같은 단계의 항목으로 나뉜다 |
+| 인용문 속 목록·제목 붙여넣기 | 인용문 밖의 목록·제목이 된다. 앞에 빈 인용문이 남을 수 있다 |
+| 그림 붙여넣기 | 들어가지 않는다 |
+
+**인용문은 문단만 담는다.** 전에는 인용문 안에 목록이나 인용 카드를 넣을 수 있었고, 그 글자는 저장할 때 조용히 사라졌다. 제목·목록에서 인용문을 누르면(툴바·"/" 메뉴) 문단으로 푼 뒤 감싸고, 인용 카드가 낀 선택에서는 버튼이 꺼진다. 인용문의 문단 하나는 저장 텍스트의 한 줄이다 — Shift+Enter 줄바꿈은 다시 열면 문단으로 나뉘어 보인다.
+
+목록은 `UNSUPPORTED`(빼는 것)와 `REPLACED`(좁히는 것)로 관리하고, 스키마 테스트가 남은 이름 전체를 고정한다. tentap을 올려 새 서식이 들어오면 그 테스트가 실패한다.

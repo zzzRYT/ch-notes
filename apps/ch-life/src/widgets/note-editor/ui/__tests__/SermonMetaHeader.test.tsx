@@ -34,6 +34,7 @@ function mount(overrides: Partial<SermonMetaHeaderProps> = {}) {
     title: null,
     sermonDate: null,
     preacher: null,
+    listPreacherNames: async () => [],
     location: null,
     scripture: null,
     onChangeTitle: jest.fn(),
@@ -86,6 +87,90 @@ describe("Return 키 이동 (RULE-EDIT-011)", () => {
     expect(props.onSubmitLast).not.toHaveBeenCalled();
     act(() => input(tree, LABELS[LABELS.length - 1]!).props.onSubmitEditing());
     expect(props.onSubmitLast).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("설교자 후보 (RULE-EDIT-011)", () => {
+  function suggestions(tree: ReturnType<typeof create>) {
+    return tree.root.findAll(
+      (n) => n.props.accessibilityLabel?.startsWith("설교자 ") && typeof n.props.onPress === "function",
+    );
+  }
+
+  it("포커스할 때만 읽고 전체 이름에서 입력으로 좁혀 한 번에 설교자만 채운다", async () => {
+    const listPreacherNames = jest.fn(async () => ["김하늘", "이사랑", "홍길동", "John Park"]);
+    const { tree, props } = mount({ listPreacherNames });
+    const field = input(tree, "설교자");
+    expect(listPreacherNames).not.toHaveBeenCalled();
+    await act(async () => field.props.onFocus());
+    expect(suggestions(tree)).toHaveLength(3);
+    const typed = " hn   p ";
+    act(() => field.props.onChangeText(typed));
+    expect(props.onChangePreacher).toHaveBeenCalledWith(typed);
+    act(() => tree.update(<SermonMetaHeader {...props} preacher={typed} />));
+    expect(listPreacherNames).toHaveBeenCalledTimes(1);
+    expect(suggestions(tree)).toHaveLength(1);
+    const choice = suggestions(tree)[0]!;
+    expect(choice.props.accessibilityRole).toBe("button");
+    expect(choice.props.accessibilityLabel).toBe("설교자 John Park 선택");
+    act(() => choice.props.onPress());
+    expect(props.onChangePreacher).toHaveBeenLastCalledWith("John Park");
+    expect(props.onChangeTitle).not.toHaveBeenCalled();
+    expect(props.onChangeSermonDate).not.toHaveBeenCalled();
+    expect(props.onChangeLocation).not.toHaveBeenCalled();
+    expect(props.onChangeScripture).not.toHaveBeenCalled();
+    expect(suggestions(tree)).toHaveLength(0);
+    act(() => field.props.onChangeText("John"));
+    act(() => tree.update(<SermonMetaHeader {...props} preacher="John" />));
+    expect(suggestions(tree)).toHaveLength(1);
+    expect(listPreacherNames).toHaveBeenCalledTimes(1);
+    act(() => field.props.onSubmitEditing());
+    expect(focusCount(tree, "장소")).toBe(1);
+  });
+
+  it("Return은 후보를 고르지 않고 장소로 이동하며 다시 포커스하면 새로 읽는다", async () => {
+    const listPreacherNames = jest.fn().mockResolvedValueOnce(["김하늘"]).mockResolvedValue([]);
+    const { tree, props } = mount({ preacher: "김", listPreacherNames });
+    const field = input(tree, "설교자");
+    await act(async () => field.props.onFocus());
+    expect(suggestions(tree)).toHaveLength(1);
+    act(() => field.props.onSubmitEditing());
+    expect(suggestions(tree)).toHaveLength(0);
+    expect(focusCount(tree, "장소")).toBe(1);
+    expect(props.onChangePreacher).not.toHaveBeenCalled();
+    await act(async () => field.props.onFocus());
+    expect(listPreacherNames).toHaveBeenCalledTimes(2);
+    expect(suggestions(tree)).toHaveLength(0);
+  });
+
+  it("조회 실패나 일치하는 후보가 없어도 직접 입력과 지우기를 유지한다", async () => {
+    const listPreacherNames = jest.fn()
+      .mockRejectedValueOnce(new Error("db"))
+      .mockResolvedValue(["김하늘", "이사랑"]);
+    const { tree, props } = mount({ preacher: "이사랑", listPreacherNames });
+    const field = input(tree, "설교자");
+    await act(async () => field.props.onFocus());
+    expect(suggestions(tree)).toHaveLength(0);
+    act(() => field.props.onChangeText("이사랑"));
+    expect(props.onChangePreacher).toHaveBeenCalledWith("이사랑");
+    act(() => field.props.onBlur());
+    await act(async () => field.props.onFocus());
+    expect(suggestions(tree)).toHaveLength(0);
+    act(() => field.props.onChangeText(""));
+    expect(props.onChangePreacher).toHaveBeenLastCalledWith(null);
+  });
+
+  it("포커스를 잃은 뒤 늦게 온 응답은 새 후보를 덮지 않는다", async () => {
+    let resolve!: (names: string[]) => void;
+    const late = new Promise<string[]>((done) => { resolve = done; });
+    const listPreacherNames = jest.fn().mockReturnValueOnce(late).mockResolvedValue(["이사랑"]);
+    const { tree } = mount({ listPreacherNames });
+    const field = input(tree, "설교자");
+    act(() => { void field.props.onFocus(); });
+    act(() => field.props.onBlur());
+    await act(async () => field.props.onFocus());
+    await act(async () => resolve(["김하늘"]));
+    expect(suggestions(tree)[0]!.props.accessibilityLabel).toBe("설교자 이사랑 선택");
   });
 });
 

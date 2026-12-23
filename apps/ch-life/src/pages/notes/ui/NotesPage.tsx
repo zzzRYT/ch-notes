@@ -12,36 +12,16 @@ import {
 import { useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BookOpen, Download, Search, Settings } from "lucide-react-native";
-import {
-  groupNotesByDay,
-  useNoteRepo,
-  type Note,
-  type NoteGroup,
-} from "@/entities/note";
+import { useNoteRepo, type Note } from "@/entities/note";
 import { createBlankNote } from "@/features/note/create";
 import { deleteNoteWithUndo, useNoteDeleteStore } from "@/features/note/delete";
 import { useNoteImport } from "@/features/note/import";
 import { useNoteSearch } from "@/features/note/search";
 import { TABLET_BREAKPOINT } from "@/shared/lib";
 import { AppHeader, HeaderBrand, HeaderIconButton } from "@/shared/ui";
+import { NoteListOptions } from "./NoteListOptions";
 import { NoteCard } from "./NoteCard";
 import { TabletWorkspace } from "./TabletWorkspace";
-
-type Section = {
-  key: string;
-  date: string;
-  dow: string;
-  data: Note[];
-};
-
-function toSections(groups: readonly NoteGroup[]): Section[] {
-  return groups.map((g) => ({
-    key: g.key,
-    date: g.date,
-    dow: g.dow,
-    data: g.notes,
-  }));
-}
 
 export function NotesPage() {
   const { width } = useWindowDimensions();
@@ -57,8 +37,8 @@ function PhoneNotesList() {
   const { runImport } = useNoteImport(repo);
   const noteRevision = useNoteDeleteStore((state) => state.noteRevision);
   const [notes, setNotes] = useState<Note[]>([]);
-  const [query, setQuery] = useState("");
-  const { results, setResults } = useNoteSearch(repo, query, noteRevision);
+  const { query, setQuery, groups, sortBy, options, setOptions, setResults, count, isFiltered } =
+    useNoteSearch(repo, notes);
   const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -106,19 +86,12 @@ function PhoneNotesList() {
     router.push(`/note/${id}`);
   }, [repo, router]);
 
-  const data = results ?? notes;
-  const isSearching = results !== null;
-
-  const sections = useMemo<Section[]>(
-    () => toSections(groupNotesByDay(data)),
-    [data],
+  const sections = useMemo(
+    () => groups.map(({ notes, ...header }) => ({ ...header, data: notes })),
+    [groups],
   );
 
-  const subtitleText = useMemo(() => {
-    if (data.length === 0) return "노트 없음";
-    const month = new Date().getMonth() + 1;
-    return `최근 ${data.length}편 · ${month}월`;
-  }, [data.length]);
+  const subtitleText = count === 0 ? "노트 없음" : `${isFiltered ? "결과" : "최근"} ${count}편`;
 
   return (
     <View className="flex-1 bg-bg">
@@ -151,6 +124,7 @@ function PhoneNotesList() {
       />
       <SectionList
         sections={sections}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(n) => n.id}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
@@ -162,19 +136,22 @@ function PhoneNotesList() {
               </Text>
               <Text className="mt-1 text-ink-3 text-label">{subtitleText}</Text>
             </View>
-            <View className="mx-5.5 mb-[18px] px-3 rounded-10 min-h-10 justify-center bg-chip-bg">
+            <View className="mx-5.5 px-3 rounded-10 min-h-10 justify-center bg-chip-bg">
               <TextInput
                 ref={searchRef}
                 className="py-2 text-label min-h-10 text-ink"
                 value={query}
                 onChangeText={setQuery}
-                placeholder="검색 — 제목, 인용"
+                placeholder="검색 — 제목, 본문, 인용"
                 placeholderTextColorClassName="text-ink-3"
                 accessibilityLabel="노트 검색"
                 autoCorrect={false}
                 autoCapitalize="none"
                 returnKeyType="search"
               />
+            </View>
+            <View className="mx-5.5">
+              <NoteListOptions options={options} onChange={setOptions} revision={notes} />
             </View>
           </View>
         }
@@ -194,6 +171,8 @@ function PhoneNotesList() {
         renderItem={({ item, index }) => (
           <NoteCard
             note={item}
+            sortBy={sortBy}
+            excerpt={item.excerpt}
             isFirst={index === 0}
             onPress={() => router.push(`/note/${item.id}`)}
             swipeOpen={openSwipeId === item.id}
@@ -207,7 +186,7 @@ function PhoneNotesList() {
           />
         )}
         ListEmptyComponent={
-          isSearching ? (
+          isFiltered ? (
             <View className={EMPTY}>
               <Text className={EMPTY_TEXT}>검색 결과 없음</Text>
             </View>

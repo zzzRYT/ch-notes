@@ -11,11 +11,8 @@ import { Animated, Pressable, ScrollView, Text, View } from 'react-native';
 import { KeyboardEvents, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  DEFAULT_TOOLBAR_ITEMS,
   PlaceholderBridge,
   RichText,
-  TenTapStartKit,
-  Toolbar,
   useEditorBridge,
 } from '@10play/tentap-editor';
 import { makeQuoteBlock, type BlockNode, type QuoteBlockNode } from '@/entities/note';
@@ -23,29 +20,28 @@ import { BUNDLED_EDITION_ID, formatRef, lookupVerses } from '@/entities/scriptur
 import { detectRefAtCursor, replaceQuoteRef } from '@/features/scripture/insert';
 import { useTheme } from '@/shared/ui';
 import { editorHtml } from '../lib/generated/editor-html';
-import { DocSyncBridge, setDocListener, type Caret } from '../lib/doc-sync-bridge';
+import { setDocListener, type Caret } from '../lib/doc-sync-bridge';
 import { createDocReadyTimeout } from '../lib/doc-ready-timeout';
+import { EDITOR_BRIDGES } from '../lib/editor-bridges';
 import { blocksToDoc, docToBlocks, type PMDoc } from '../lib/rich-doc';
 import {
   setVerseEditHandler,
   setVerseResolver,
-  VerseQuoteBridge,
   type VerseEdit,
 } from '../lib/verse-bridge';
 import { editorThemeCss } from '../lib/editor-theme';
 import { EditorSkeleton } from './EditorSkeleton';
+import { EditorToolbar } from './EditorToolbar';
 import { QuoteEditModal } from './QuoteEditModal';
 
 // 빈 노트의 안내 문구는 editor-web/index.html의 CSS에 있다. 여기서 넣지 않는다 — tentap이
 // 설정을 작은따옴표 JS 문자열 속 JSON으로 주입해 줄바꿈·따옴표가 JSON을 깨뜨리고 웹
 // 에디터가 뜨지 않았다. 빈 문자열로 영어 기본값("Write something...")만 끈다.
 const BRIDGES = [
-  ...TenTapStartKit,
+  ...EDITOR_BRIDGES,
   PlaceholderBridge.configureExtension({ placeholder: '' }),
-  VerseQuoteBridge,
-  DocSyncBridge,
 ];
-// tentap Toolbar 높이 — 키보드 위에 붙어 본문을 그만큼 더 가린다.
+// EditorToolbar 높이 — 키보드 위에 붙어 본문을 그만큼 더 가린다.
 const TOOLBAR_H = 44;
 // 타이핑 중인 캐럿 아래로 보이는 높이의 이만큼은 비워 둔다(맨 아래에 붙지 않게).
 const CARET_BOTTOM_ROOM = 0.4;
@@ -109,8 +105,7 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
     dynamicHeight: true,
     initialContent,
     bridgeExtensions: BRIDGES,
-    // 기본 toolbarBody가 flex:1이라 높이 없는 KeyboardStickyView 안에서 0으로 접힌다.
-    theme: { webview: { backgroundColor: colors.bg }, toolbar: { toolbarBody: { flex: 0 } } },
+    theme: { webview: { backgroundColor: colors.bg } },
   });
 
   useEffect(() => {
@@ -366,7 +361,7 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
         />
       </ScrollView>
       <KeyboardStickyView offset={{ closed: -insets.bottom }}>
-        <Toolbar editor={editor} items={DEFAULT_TOOLBAR_ITEMS} />
+        <EditorToolbar editor={editor} />
       </KeyboardStickyView>
       <QuoteEditModal
         quote={editing?.quote ?? null}

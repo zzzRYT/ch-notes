@@ -9,4 +9,4 @@ export {
   type NoteDraftPatch,
   type NoteDraftStatus,
 } from "./model/useNoteDraft";
-export { saveLive } from "./model/save-live";
+export { saveLive, saveBeforeSwitch } from "./model/save-live";

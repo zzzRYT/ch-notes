@@ -46,7 +46,7 @@ expo-router / expo-sqlite / zustand**, 웹 + 모바일. 어르신 친화 UX.
 - ⚠️ **스키마가 두 곳에 중복**: `entities/note/api/sqlite-note-repo.ts`의 `NOTE_SCHEMA_SQL` + 같은 폴더 `schema.sql`. 동시 수정 필수.
 - 마이그레이션은 **버전 추적 없는 멱등** — `migrate.ts`의 `ADDED_NOTE_COLUMNS`에서
   `PRAGMA table_info`로 누락 컬럼만 ALTER.
-- FTS 검색은 **title + cited_refs만**. `body_text`는 빈 문자열로 색인됨 → **본문 검색 안 됨**.
+- FTS 검색은 **title + 쓴 본문(`body_text`) + cited_refs**. `body_text = ''`는 "아직 색인 안 됨" — 저장소가 채우고, 빈 것은 다음 실행의 마이그레이션이 채운다(ADR-0030).
 - `isDark = variation === "dark"` (`themePreference` 아님).
 - **900px**가 phone/tablet 분기(`PhoneNotesList` vs `TabletWorkspace`) — `shared/lib`의 `TABLET_BREAKPOINT` 하나.
 - 저장소는 `useNoteRepo()`로 꺼내 유스케이스에 **인자로** 넘긴다. 어댑터를 기본 인자로 숨기지 않는다.

@@ -76,16 +76,17 @@
 
 참조를 치고 space를 누르면 문단이 3분할되며 인용 블록이 끼어드는 기능. 트리거 감지 → 분할 → `citedRefs` 재계산 → 자동저장까지 한 묶음.
 
-**먼저 읽는다** — POL-SCRIPTURE-001 · POL-NOTE-001 · RULE-EDIT-001 · RULE-EDIT-002 · RULE-EDIT-007 · RULE-EDIT-003 · RULE-EDIT-004 · RULE-EDIT-014 · RULE-EDIT-015 · RULE-EDIT-016 · RULE-EDIT-017 · RULE-EDIT-018 · [CONTRACT-DOMAIN-NOTE](contracts/CONTRACT-DOMAIN-NOTE.md) · [ADR-0001](decisions/ADR-0001-native-block-editor.md) · [ADR-0002](decisions/ADR-0002-space-trigger.md)
+**먼저 읽는다** — POL-SCRIPTURE-001 · POL-NOTE-001 · RULE-EDIT-001 · RULE-EDIT-002 · RULE-EDIT-007 · RULE-EDIT-003 · RULE-EDIT-004 · RULE-EDIT-014 · RULE-EDIT-015 · RULE-EDIT-016 · RULE-EDIT-017 · RULE-EDIT-018 · RULE-EDIT-019 · [CONTRACT-DOMAIN-NOTE](contracts/CONTRACT-DOMAIN-NOTE.md) · [ADR-0001](decisions/ADR-0001-native-block-editor.md) · [ADR-0002](decisions/ADR-0002-space-trigger.md)
 
-**코드** `src/widgets/note-editor/ui/{RichNoteEditor,EditorSkeleton,QuoteEditModal,SermonMetaHeader}.tsx`(앱에 연결된 WebView 에디터) · `src/widgets/note-editor/lib/{verse-bridge,verse-insert,doc-sync-bridge,rich-doc}.ts` · `editor-web/**`(WebView 번들 — 고치면 `pnpm editor:build`) · `src/widgets/note-editor/ui/{NoteEditor,ParagraphInput,QuoteBlock}.tsx`(네이티브 에디터, 미연결 — drift B32) · `src/widgets/note-editor/model/useNoteDraft.ts`(불러오기→자동저장→삽입을 폰·태블릿이 공유) · `src/widgets/note-editor/lib/list-blocks.ts`(글머리 목록) · `src/entities/note/lib/inline-marks.ts`(강조 토글·렌더 토큰) · `src/features/scripture/insert/model/{autocomplete,split-paragraph,insert-verse,replace-quote,scripture-field}.ts` · `src/features/note/autosave/model/useAutoSave.ts` · `src/entities/note/model/{cited-refs,citation}.ts` · `src/pages/note-editor/ui/NoteEditorPage.tsx` · `src/pages/note-editor/model/useSaveBeforeLeave.ts` · `src/widgets/note-editor/model/save-live.ts` · `src/pages/notes/ui/TabletWorkspace.tsx`
-**테스트** `src/features/scripture/insert/model/__tests__/{autocomplete,insert-verse,replace-quote,scripture-field,split-paragraph}.test.ts` · `src/widgets/note-editor/lib/__tests__/{list-blocks,verse-insert}.test.ts` · `src/entities/note/lib/__tests__/inline-marks.test.ts` · `src/entities/note/model/__tests__/cited-refs.test.ts` · `src/features/note/autosave/model/__tests__/useAutoSave-payload.test.ts` (12/16)
+**코드** `src/widgets/note-editor/ui/{RichNoteEditor,EditorToolbar,EditorSkeleton,QuoteEditModal,SermonMetaHeader}.tsx`(앱에 연결된 WebView 에디터) · `src/widgets/note-editor/lib/{editor-bridges,toolbar-items,verse-bridge,verse-insert,doc-sync-bridge,rich-doc}.ts` · `editor-web/**`(WebView 번들 — 고치면 `pnpm editor:build`) · `src/widgets/note-editor/ui/{NoteEditor,ParagraphInput,QuoteBlock}.tsx`(네이티브 에디터, 미연결 — drift B32) · `src/widgets/note-editor/model/useNoteDraft.ts`(불러오기→자동저장→삽입을 폰·태블릿이 공유) · `src/widgets/note-editor/lib/list-blocks.ts`(글머리 목록) · `src/entities/note/lib/inline-marks.ts`(강조 토글·렌더 토큰) · `src/features/scripture/insert/model/{autocomplete,split-paragraph,insert-verse,replace-quote,scripture-field}.ts` · `src/features/note/autosave/model/useAutoSave.ts` · `src/entities/note/model/{cited-refs,citation}.ts` · `src/pages/note-editor/ui/NoteEditorPage.tsx` · `src/pages/note-editor/model/useSaveBeforeLeave.ts` · `src/widgets/note-editor/model/save-live.ts` · `src/pages/notes/ui/TabletWorkspace.tsx`
+**테스트** `src/features/scripture/insert/model/__tests__/{autocomplete,insert-verse,replace-quote,scripture-field,split-paragraph}.test.ts` · `src/widgets/note-editor/lib/__tests__/{editor-formats,rich-doc,list-blocks,verse-insert}.test.ts` · `src/widgets/note-editor/ui/__tests__/EditorToolbar.test.tsx` · `src/entities/note/lib/__tests__/inline-marks.test.ts` · `src/entities/note/model/__tests__/cited-refs.test.ts` · `src/features/note/autosave/model/__tests__/useAutoSave-payload.test.ts` (15/19)
 
 **같은 변경에서 함께 고친다**
 1. **인용 블록은 `makeQuoteBlock`(`src/entities/note/model/citation.ts`) 한 곳에서만 만든다.** 인용의 모양(`status`·`editionId`)을 바꾸면 여기와 마크다운 파서(`src/entities/note/api/markdown-parse.ts`)를 같이 본다 — 파서는 형식 판별자 때문에 리터럴이 남아 있다.
 2. 폰과 태블릿은 `useNoteDraft` 하나를 쓴다. 삽입·자동저장 동작을 바꾸면 그 훅에서 바꾸고, 두 화면이 각자 가진 것은 **삭제 순서**(flush→delete)와 오류 문구뿐이다.
 3. 트리거 정규식을 고치면 `ref-parser.ts`도 함께(1번 영역 참조).
 4. 동작을 바꿨으면 `rules/editor-insert.md`의 해당 블록을 같은 커밋에서.
+5. **서식을 더하거나 빼려면 네 곳이 함께 움직인다** — `editor-bridges.ts`(스키마) · `rich-doc.ts`(변환) · `toolbar-items.ts`(버튼) · `editor-web/extensions.ts`("/" 메뉴). 끝나면 `pnpm editor:build`로 `editor-html.js`를 다시 만든다. 왕복은 `editor-formats.test.ts`가 본다(RULE-EDIT-019).
 
 **함정**
 - 자동완성 문법이 `parseRef`보다 좁다(B10).
@@ -120,7 +121,6 @@
 **함정**
 - ⚠️ **테스트가 검증하는 DDL이 프로덕션이 실행하는 DDL이 아니다**(B1·C1). `migrations.test.ts`는 `schema.sql`만 읽는다.
 - `update`는 read-then-merge — `null`=비움, `undefined`=유지. 공통 헬퍼가 없어 새 필드마다 반복 구현해야 한다.
-- `"최신 updated_at 우선"` 테스트는 실제로 `created_at`을 검증한다(C2).
 - `repo.delete`는 스냅샷을 반환하고 `repo.restore`가 그것을 되돌린다. **`restore`는 id·`created_at`을 보존**하므로 `create`의 발급 규칙 밖이다 — 컬럼을 더하면 `restore`의 INSERT 목록도 함께 고친다(RULE-NOTE-007).
 - 왜 버전 테이블을 안 뒀는지는 기록이 없다(E11).
 
@@ -128,23 +128,21 @@
 
 ## 4. 검색
 
-**먼저 읽는다** — POL-NOTE-003 · RULE-SEARCH-001 · RULE-SEARCH-005 · RULE-SEARCH-002 · RULE-SEARCH-006 · RULE-SEARCH-007 · [ADR-0007](decisions/ADR-0007-fts-scope.md) · [ADR-0008](decisions/ADR-0008-created-at-ordering.md)
+**먼저 읽는다** — POL-NOTE-003 · RULE-SEARCH-001 · RULE-SEARCH-008 · RULE-SEARCH-003 · RULE-SEARCH-005 · RULE-SEARCH-002 · RULE-SEARCH-006 · RULE-SEARCH-007 · RULE-SEARCH-009 · RULE-NOTE-004 · RULE-NOTE-008 · [ADR-0031](decisions/ADR-0031-note-list-options.md) · [ADR-0030](decisions/ADR-0030-note-body-index.md) · [ADR-0008](decisions/ADR-0008-created-at-ordering.md)
 
-**코드** `src/entities/note/api/sqlite-note-repo.ts`(`searchNotes`) · `src/entities/note/api/schema.sql`(FTS 트리거) · `src/pages/notes/ui/NotesPage.tsx`(검색창) · `src/pages/notes/ui/NoteListSidebar.tsx`(태블릿)
-**테스트** `src/entities/note/api/__tests__/note-repo-search.test.ts` (5/7)
+**코드** `src/entities/note/api/sqlite-note-repo.ts`(`searchNotes`·`indexBody`) · `src/entities/note/lib/body-text.ts`(평문·미리보기) · `src/entities/note/api/migrate.ts`(`reindexNoteBodies`) · `src/entities/note/api/schema.sql`(FTS 트리거) · `src/features/note/search/model/useNoteSearch.ts` · `src/pages/notes/ui/NoteListOptions.tsx`(공용) · `src/pages/notes/ui/NotesPage.tsx`(폰) · `src/pages/notes/ui/{TabletWorkspace,NoteListSidebar}.tsx`(태블릿)
+**테스트** `src/entities/note/api/__tests__/{note-repo-search,body-search}.test.ts` · `src/features/note/import/model/__tests__/import-note.test.ts` · `src/pages/notes/ui/__tests__/note-search.test.tsx` (9/9)
 
 **같은 변경에서 함께 고친다**
-1. **검색 구현이 둘이다** — 폰은 FTS, 태블릿 사이드바는 메모리 필터. 검색 범위를 바꾸면 두 곳 다.
-2. FTS 트리거는 `src/entities/note/api/schema.sql`과 `src/entities/note/api/sqlite-note-repo.ts`(`NOTE_SCHEMA_SQL`) 양쪽에.
-3. 본문 검색을 실제로 켠다면: 트리거 + `src/entities/note/api/sqlite-note-repo.ts`(트리거만으로는 `body_json`을 못 푼다) + 기존 노트 재색인 + placeholder 문구 + RULE-SEARCH-001·[ADR-0007](decisions/ADR-0007-fts-scope.md) + [`drift.md`](drift.md) A8/D2/E3까지 전부.
+1. FTS 트리거는 `src/entities/note/api/schema.sql`과 `src/entities/note/api/sqlite-note-repo.ts`(`NOTE_SCHEMA_SQL`) 양쪽에. 트리거 이름은 바꾸지 않는다([CONTRACT-DB-NOTES](contracts/CONTRACT-DB-NOTES.md)).
+2. `notes`의 본문을 쓰는 새 경로를 만들면 `indexBody`도 부른다. 빠뜨리면 다음 실행까지 본문으로 못 찾는다.
+3. `noteBodyText`를 바꾸면 이미 색인된 노트는 옛 평문 그대로다. 재색인 방법을 함께 정한다(ADR-0030 귀결).
+4. 검색 범위를 바꾸면 placeholder 문구(폰·태블릿 두 곳)와 `docs/store/support.md`의 답변도.
 
 **함정**
-- placeholder는 `검색 — 제목, 인용`(폰·태블릿 동일)이다. 본문 검색을 켜면 문구도 바꾼다(D2).
-- ⚠️ **태블릿은 다르게 동작한다**(B8) — 부분 문자열 매칭, 미리 불러온 200건만, 그리고 **제목 없는 노트는 본문 앞 40자가 검색된다**.
 - 접두 `*`는 마지막 토큰에만 붙는다 — `주일 설교`에서 `주일`은 정확히 일치해야 한다.
 - 같은 절이라도 삽입 경로에 따라 저장된 문자열이 달라 검색 결과가 갈린다(B4).
-- 200건 상한에는 증거도 의도 기록도 없다.
-- 본문 미색인이 의도인지 누락인지 모른다(E3).
+- 설교자 편수는 전체에서 세고 검색·필터·정렬 뒤에 200건을 자른다. 태블릿에서 현재 노트가 결과에 없어도 선택과 자동저장을 유지한다(RULE-SEARCH-004).
 
 ---
 
@@ -176,10 +174,10 @@
 
 같은 `BibleReader`가 홈(읽기 전용)·에디터 모달·태블릿 패널 세 진입점에 재사용된다.
 
-**먼저 읽는다** — POL-SCRIPTURE-002 · RULE-BIBLE-001 · RULE-BIBLE-002 · RULE-BIBLE-003 · RULE-BIBLE-006 · RULE-UI-001 · [CONTRACT-BIBLE-JSON](contracts/CONTRACT-BIBLE-JSON.md) · [ADR-0011](decisions/ADR-0011-bible-entrypoints.md)
+**먼저 읽는다** — POL-SCRIPTURE-002 · RULE-BIBLE-001 · RULE-BIBLE-002 · RULE-BIBLE-003 · RULE-BIBLE-004 · RULE-BIBLE-006 · RULE-BIBLE-008 · [CONTRACT-NOTE-REPO](contracts/CONTRACT-NOTE-REPO.md) · RULE-UI-001 · [CONTRACT-BIBLE-JSON](contracts/CONTRACT-BIBLE-JSON.md) · [ADR-0011](decisions/ADR-0011-bible-entrypoints.md)
 
 **코드** `src/widgets/scripture-browser/**` · `src/pages/notes/ui/{BiblePanel,BibleLookupPanel}.tsx` · `src/pages/bible-reader/ui/BibleReaderPage.tsx`
-**테스트** `src/entities/scripture/api/__tests__/books-meta.test.ts` · `src/widgets/scripture-browser/lib/__tests__/{browser-search,level-from-ref}.test.ts` (4/7)
+**테스트** `src/entities/scripture/api/__tests__/books-meta.test.ts` · `src/widgets/scripture-browser/lib/__tests__/{browser-search,level-from-ref}.test.ts` · `src/widgets/scripture-browser/ui/__tests__/BibleReader.test.tsx` · `src/pages/note-editor/ui/__tests__/verse-note-links.test.tsx` · `src/entities/note/api/__tests__/note-repo.test.ts`
 
 **같은 변경에서 함께 고친다**
 1. 책 이름은 `src/entities/scripture/api/books-meta.ts`(삽입용)와 `src/entities/scripture/model/book-map.ts`(표시용) 두 표에서 온다 — 어긋나면 **넣은 참조와 보이는 참조가 달라진다**(B13).
@@ -188,7 +186,7 @@
 4. 900px는 `src/shared/lib/useResponsiveLayout.ts`의 `TABLET_BREAKPOINT` 한 곳이다.
 
 **함정**
-- 절까지 입력해도 **장까지만** 이동한다(A19). 삽입 토스트도 없다(A20).
+- 절까지 입력해도 **장까지만** 이동한다(A19). 삽입 결과는 배너로 알린다(A20).
 - 리더 컴포넌트는 `className` 토큰으로 색을 받는다(ADR-0025). 하드코딩 색은 남아 있지 않다 — 새로 넣지 않는다(B9).
 - "최근" 칩은 하드코딩 상수다(D5).
 - `BibleLookupPanel`은 문서에 없던 **네 번째** `citedRefs` 표기 경로다(B4).

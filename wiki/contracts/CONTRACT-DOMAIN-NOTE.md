@@ -11,6 +11,7 @@ verified_by:
   - test: apps/ch-life/src/entities/note/model/__tests__/types.test.ts
   - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts#editionId 없이 저장된 인용은 읽을 때 번들 판본으로 채워진다
   - test: apps/ch-life/src/features/scripture/insert/model/__tests__/insert-verse.test.ts
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts
 confidence: 코드추론
 ```
 
@@ -21,8 +22,8 @@ type Note = {
   id: string;                 // RULE-NOTE-003 (ULID 아님)
   title: string | null;       // 설교 제목
   body: BlockNode[];          // DB에는 body_json TEXT로 직렬화
-  createdAt: number;          // epoch ms — 목록 정렬·그룹핑 기준
-  updatedAt: number;          // epoch ms — update마다 자동 갱신
+  createdAt: number;          // epoch ms — 목록 기본 정렬·그룹핑 기준
+  updatedAt: number;          // epoch ms — update마다 자동 갱신, 수정일 정렬·그룹핑 기준
   citedRefs: string[];        // body에서 파생, 저장 시 재계산 (RULE-EDIT-009)
   sermonDate: string | null;  // "YYYY-MM-DD"
   preacher: string | null;
@@ -47,7 +48,9 @@ type BlockNode =
 
 - `quote`(성경 인용)를 뺀 모든 블록은 `text: string` 하나를 갖는다. 인라인 강조는 그 문자열 안의 경량 마크다운이다([`RULE-EDIT-010`](../rules/editor-insert.md)).
 - `status`의 `loading`/`error`는 **어떤 코드도 생성하지 않는다**([`RULE-EDIT-007`](../rules/editor-insert.md)).
-- `bullet`은 툴바 목록 버튼으로 입력한다([`RULE-EDIT-016`](../rules/editor-insert.md)). `heading`/`todo`/`blockquote`를 **입력할 UI는 없다** — 마크다운 가져오기로만 들어오고, 편집기에서는 평범한 문단처럼 보이지만 고친 글자는 타입을 유지한 채 저장된다([`drift.md`](../drift.md) B28).
+- `heading`·`bullet`·`todo`·`blockquote`는 키보드 위 툴바([`RULE-EDIT-015`](../rules/editor-insert.md))와 "/" 메뉴, 입력 단축(`# `·`- `·`[] `·`> `)으로 만든다. "/" 메뉴에는 제목 1·2만 있고 3은 툴바·`### `·단축키로 만든다.
+- **이 타입이 담지 못하는 서식은 에디터에도 없다**([`RULE-EDIT-019`](../rules/editor-insert.md)) — 링크·취소선·코드·번호 목록·제목 4–6·들여쓰기. 여기에 타입을 더하면 `editor-bridges.ts`의 스키마, `rich-doc.ts`의 변환, 툴바를 함께 연다.
+- `blockquote`의 `text`에서 `\n` 하나는 에디터 문단 하나의 경계다.
 - **인용 블록은 `makeQuoteBlock(ref, verses, editionId)`로만 만든다**(`citation.ts`). 예외는 마크다운 파서 하나다([`drift.md`](../drift.md) B14).
 
 ## Citation Snapshot — `quote`와 `editionId`
@@ -67,6 +70,8 @@ type CitationVerse = { book: string; chapter: number; verse: number; text: strin
 ```
 
 `book`은 성경 엔티티의 `BookCode`(예: `"Col"`)와 같은 문자열이지만 타입으로 묶지 않는다 — 노트 엔티티는 성경 엔티티를 import하지 않는다. 성경 엔티티의 `Verse`와 모양이 같아 구조적으로 호환된다. 계획 문서에 있던 `translation` 필드는 블록 단위의 `editionId`가 대신한다.
+
+성경에서 노트를 찾을 때는 `quote.verses`에 실제로 저장된 각 절의 `book`·`chapter`·`verse`만 연결 키로 쓴다. 범위의 중간 절도 포함하며, 같은 노트 안의 중복은 한 건이다. 대표 본문 `scripture`(생명양식), `ref`·`citedRefs` 문자열, 판본과 절 본문은 판별에 쓰지 않는다([RULE-BIBLE-008](../rules/bible-reader.md), [CONTRACT-NOTE-REPO](CONTRACT-NOTE-REPO.md)).
 
 ## Settings
 

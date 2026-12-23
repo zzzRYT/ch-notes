@@ -11,6 +11,8 @@ source:
   - docs/reverse-planning/spirit-notes.md §9 E1
 ```
 
+> 이 결정은 네이티브 `TextInput` 에디터에만 적용된다. 현재 앱의 WebView 에디터([`ADR-0027`](ADR-0027-webview-rich-editor.md))는 구분자를 숨기고 실제 서식으로 보인다([`drift.md`](../drift.md) B32).
+
 ## 맥락
 
 강조는 블록 텍스트 안의 경량 마크다운으로 저장된다([`RULE-EDIT-010`](../rules/editor-insert.md)). 서식 툴바를 붙이려면 입력칸이 강조를 **보여 줘야** 하는데, RN `TextInput`은 평문 입력칸이다. 스타일을 입히는 길은 `value` 대신 중첩 `<Text>`를 자식으로 넘기는 것 하나다.
