@@ -9,7 +9,7 @@ import {
   Alert,
   useWindowDimensions,
 } from "react-native";
-import { useRouter, useFocusEffect } from "expo-router";
+import { useRouter, useFocusEffect, useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BookOpen, Download, Search, Settings } from "lucide-react-native";
 import { useNoteRepo, type Note } from "@/entities/note";
@@ -25,8 +25,20 @@ import { TabletWorkspace } from "./TabletWorkspace";
 
 export function NotesPage() {
   const { width } = useWindowDimensions();
-  // Tablet keeps its own panel chrome; phone gets the custom AppHeader.
-  return width >= TABLET_BREAKPOINT ? <TabletWorkspace /> : <PhoneNotesList />;
+  const wide = width >= TABLET_BREAKPOINT;
+  const navigation = useNavigation();
+  const [tablet, setTablet] = useState(() => wide && navigation.isFocused());
+  const [compact, setCompact] = useState(false);
+  // 스택 뒤의 목록이 회전만으로 두 번째 편집기를 열지 않게 한다.
+  useFocusEffect(
+    useCallback(() => {
+      if (wide) setTablet(true);
+      else setCompact(true);
+      return () => setCompact(false);
+    }, [wide]),
+  );
+  const showList = useCallback(() => setTablet(false), []);
+  return tablet ? <TabletWorkspace onCompact={compact && !wide ? showList : undefined} /> : <PhoneNotesList />;
 }
 
 function PhoneNotesList() {

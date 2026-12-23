@@ -428,11 +428,15 @@ source:
 id: RULE-EDIT-017
 policy: POL-NOTE-001
 requirement: MUST
-statement: WebView 에디터가 기한(DOC_READY_TIMEOUT_MS) 안에 doc-ready를 알리지 않으면 스켈레톤 대신 에러 UI와 "다시 시도" 버튼을 보여준다. 다시 시도는 WebView를 다시 마운트해 페이지를 리로드한다.
+statement: 준비·본문·캐럿·인용·녹음 메시지는 보낸 WebView의 편집기에서만 처리한다. 다른 편집기의 마운트나 정리가 이 연결을 끊지 않는다. WebView 에디터가 기한(DOC_READY_TIMEOUT_MS) 안에 doc-ready를 알리지 않으면 스켈레톤 대신 에러 UI와 "다시 시도" 버튼을 보여준다. 다시 시도는 WebView를 다시 마운트해 페이지를 리로드한다.
 implemented_by:
+  - apps/ch-life/src/widgets/note-editor/lib/doc-sync-bridge.ts
+  - apps/ch-life/src/widgets/note-editor/lib/verse-bridge.ts
+  - apps/ch-life/src/widgets/note-editor/lib/audio-bridge.ts
   - apps/ch-life/src/widgets/note-editor/lib/doc-ready-timeout.ts
   - apps/ch-life/src/widgets/note-editor/ui/RichNoteEditor.tsx
 verified_by:
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/doc-sync-bridge.test.ts
   - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/doc-ready-timeout.test.ts
   - manual: 타임아웃 상수를 임시로 낮춘 개발 빌드에서 에러 UI·재시도 확인 (실기기 확인 필요)
 confidence: 기록됨
@@ -451,7 +455,7 @@ source:
 id: RULE-EDIT-018
 policy: POL-NOTE-001
 requirement: MUST
-statement: 노트 에디터 화면은 헤더 뒤로 버튼·기기 뒤로·뒤로 제스처 어느 쪽으로 떠나든, 에디터에 들어 있는 마지막 입력까지 저장이 끝난 뒤에 이동한다. 저장이 실패하면 이동하지 않고 에디터에 남아 오류 배너를 보인다. 방금 삭제한 노트는 떠날 때 다시 저장하지 않는다.
+statement: 노트 에디터 화면은 헤더 뒤로 버튼·기기 뒤로·뒤로 제스처 어느 쪽으로 떠나든, 에디터에 들어 있는 마지막 입력까지 저장이 끝난 뒤에 이동한다. 저장이 실패하면 이동하지 않고 에디터에 남아 오류 배너를 보인다. 방금 삭제한 노트는 떠날 때 다시 저장하지 않는다. 태블릿 작업공간이 좁아져 목록으로 전환할 때도 마지막 본문을 읽고 저장한다. 읽기나 저장이 실패하면 작업공간을 유지하고 재시도 안내를 표시한다.
 implemented_by:
   - apps/ch-life/src/pages/note-editor/model/useSaveBeforeLeave.ts (beforeRemove 가로채기)
   - apps/ch-life/src/pages/note-editor/ui/NoteEditorPage.tsx (삭제 뒤 skip)
@@ -462,7 +466,7 @@ implemented_by:
 verified_by:
   - test: apps/ch-life/src/pages/note-editor/model/__tests__/useSaveBeforeLeave.test.tsx
   - test: apps/ch-life/src/features/note/autosave/model/__tests__/useAutoSave-flush.test.tsx
-  - test: apps/ch-life/src/pages/notes/ui/__tests__/note-search.test.tsx#설교자와 수정일을 검색에 함께 적용하고 전체로 해제한다
+  - test: apps/ch-life/src/pages/notes/ui/__tests__/note-search.test.tsx#좁아질 때 마지막 입력 저장에 실패하면 편집기를 유지하고 재시도 뒤 목록으로 간다
   - manual: 입력 직후 헤더 버튼·기기 뒤로·제스처로 나갔다 돌아와 마지막 글자가 남아 있는지, iOS 한글 조합 중 readBody가 글자를 삼키지 않는지, 비행기 모드에서 저장이 실패할 때의 동작 (미확인 — 실기기 필요)
 confidence: 코드추론
 source:

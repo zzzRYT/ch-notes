@@ -22,7 +22,7 @@ import { BibleBrowser } from '@/widgets/scripture-browser';
 import { useSaveBeforeLeave } from '../model/useSaveBeforeLeave';
 
 export function NoteEditorPage() {
-  // WebView 브리지는 리스너가 하나다. 다른 편집기를 열 때 이전 편집기를 내리고
+  // 다른 편집기를 열 때 이전 편집기를 내리고
   // 돌아오면 새로 읽어, 그 사이 수정된 노트를 옛 초안으로 덮어쓰지 않는다.
   const [away, setAway] = useState(false);
   const returnVerse = useRef<Verse | undefined>(undefined);
