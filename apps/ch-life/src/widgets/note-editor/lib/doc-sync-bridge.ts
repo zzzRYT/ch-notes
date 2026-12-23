@@ -1,5 +1,5 @@
 import { Extension } from "@tiptap/core";
-import { BridgeExtension } from "@10play/tentap-editor";
+import { BridgeExtension, type EditorBridge } from "@10play/tentap-editor";
 import type { PMDoc } from "./rich-doc";
 
 // 웹 → RN 본문 동기화. tentap의 useEditorContent는 RN이 injectJavaScript로 getJSON을
@@ -18,10 +18,8 @@ export const CARET = "caret";
 export type Caret = { top: number; bottom: number; typing: boolean };
 
 type Listener = { onDoc: (doc: PMDoc) => void; onReady: () => void; onCaret: (c: Caret | null) => void };
-let listener: Listener | null = null;
-export function setDocListener(fn: Listener | null) {
-  listener = fn;
-}
+// TenTap은 렌더마다 editor를 새로 만들지만 webviewRef는 마운트 동안 유지한다.
+export const docListeners = new WeakMap<EditorBridge["webviewRef"], Listener>();
 
 type NativeWindow = {
   __docSyncTimer?: ReturnType<typeof setTimeout>;
@@ -55,7 +53,8 @@ const DocSync = Extension.create({
 export const DocSyncBridge = new BridgeExtension<object, object, { type: string; payload?: unknown }>({
   tiptapExtension: DocSync,
   onBridgeMessage: () => false,
-  onEditorMessage: (message) => {
+  onEditorMessage: (message, bridge) => {
+    const listener = docListeners.get(bridge.webviewRef);
     if (message?.type === DOC_READY) listener?.onReady();
     else if (message?.type === DOC_CHANGED) listener?.onDoc(message.payload as PMDoc);
     else if (message?.type === CARET) listener?.onCaret(message.payload as Caret | null);

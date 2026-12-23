@@ -2,7 +2,7 @@ import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import { BridgeExtension } from "@10play/tentap-editor";
+import { BridgeExtension, type EditorBridge } from "@10play/tentap-editor";
 import type { AudioAt } from "@/entities/note";
 
 // 설교 녹음과 문단의 연결(WebView 번들과 RN이 함께 쓴다).
@@ -144,10 +144,7 @@ function apply(view: EditorView, next: AudioState) {
   view.dispatch(view.state.tr.setMeta(key, true));
 }
 
-let seekHandler: ((at: AudioAt) => void) | null = null;
-export function setAudioSeekHandler(fn: ((at: AudioAt) => void) | null) {
-  seekHandler = fn;
-}
+export const audioSeekHandlers = new WeakMap<EditorBridge["webviewRef"], (at: AudioAt) => void>();
 
 export const AudioMarkBridge = new BridgeExtension<object, object, Msg>({
   tiptapExtension: AudioMark,
@@ -155,9 +152,9 @@ export const AudioMarkBridge = new BridgeExtension<object, object, Msg>({
     if (message?.type === STATE) apply(editor.view, message.payload as AudioState);
     return false;
   },
-  onEditorMessage: (message) => {
+  onEditorMessage: (message, bridge) => {
     if (message?.type !== SEEK) return false;
-    seekHandler?.(message.payload as AudioAt);
+    audioSeekHandlers.get(bridge.webviewRef)?.(message.payload as AudioAt);
     return true;
   },
   extendEditorInstance: (send) => ({

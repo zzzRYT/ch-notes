@@ -26,15 +26,15 @@ import {
 } from '@/features/note/record';
 import { detectRefAtCursor, replaceQuoteRef } from '@/features/scripture/insert';
 import { useTheme } from '@/shared/ui';
-import { setAudioSeekHandler } from '../lib/audio-bridge';
+import { audioSeekHandlers } from '../lib/audio-bridge';
 import { editorHtml } from '../lib/generated/editor-html';
-import { setDocListener, type Caret } from '../lib/doc-sync-bridge';
+import { docListeners, type Caret } from '../lib/doc-sync-bridge';
 import { createDocReadyTimeout } from '../lib/doc-ready-timeout';
 import { EDITOR_BRIDGES } from '../lib/editor-bridges';
 import { blocksToDoc, docToBlocks, type PMDoc } from '../lib/rich-doc';
 import {
-  setVerseEditHandler,
-  setVerseResolver,
+  verseEditHandlers,
+  verseResolvers,
   type VerseEdit,
 } from '../lib/verse-bridge';
 import { editorThemeCss } from '../lib/editor-theme';
@@ -118,8 +118,9 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
     theme: { webview: { backgroundColor: colors.bg } },
   });
 
+  const { webviewRef } = editor;
   useEffect(() => {
-    setVerseResolver(({ before, pos, key }, bridge) => {
+    verseResolvers.set(webviewRef, ({ before, pos, key }, bridge) => {
       const hit = detectRefAtCursor(before, before.length);
       const verses = hit && lookupVerses(hit.ref);
       if (!hit || !verses) return;
@@ -133,8 +134,8 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
         label: formatRef(hit.ref),
       });
     });
-    return () => setVerseResolver(null);
-  }, []);
+    return () => { verseResolvers.delete(webviewRef); };
+  }, [webviewRef]);
 
   // 본문은 비동기로 로드되고, WebView는 준비되기 전의 setContent를 버린다.
   // 그래서 웹이 "준비됨"을 알릴 때 최신 본문을 넣고, 그 뒤의 바깥 변경만 밀어 넣는다.
@@ -206,7 +207,7 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
     });
     readyTimeoutRef.current = readyTimeout;
     readyTimeout.start();
-    setDocListener({
+    docListeners.set(webviewRef, {
       onReady: () => {
         readyTimeout.ready();
         readyRef.current = true;
@@ -228,9 +229,9 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
     });
     return () => {
       readyTimeout.dispose();
-      setDocListener(null);
+      docListeners.delete(webviewRef);
     };
-  }, [onChangeBody, push, fade, keepCaretVisible]);
+  }, [onChangeBody, push, fade, keepCaretVisible, webviewRef]);
 
   const retryWebView = useCallback(() => {
     readyRef.current = false;
@@ -269,12 +270,12 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
   const [seek, setSeek] = useState<SeekRequest | null>(null);
   useEffect(() => {
     let n = 0;
-    setAudioSeekHandler((at) => {
+    audioSeekHandlers.set(webviewRef, (at) => {
       editor.blur();
       setSeek({ ...at, n: (n += 1) });
     });
-    return () => setAudioSeekHandler(null);
-  }, [editor]);
+    return () => { audioSeekHandlers.delete(webviewRef); };
+  }, [editor, webviewRef]);
 
   // 키보드가 가리는 만큼 본문 아래를 늘리고, 에디터에 캐럿이 있으면 그 위로 올린다.
   useEffect(() => {
@@ -295,12 +296,12 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
   // 인용 카드를 누르면 참조를 바꾸는 시트를 연다(RULE-EDIT-014).
   const [editing, setEditing] = useState<(VerseEdit & { quote: QuoteBlockNode }) | null>(null);
   useEffect(() => {
-    setVerseEditHandler((e) => {
+    verseEditHandlers.set(webviewRef, (e) => {
       editor.blur();
       setEditing({ ...e, quote: JSON.parse(e.block) as QuoteBlockNode });
     });
-    return () => setVerseEditHandler(null);
-  }, [editor]);
+    return () => { verseEditHandlers.delete(webviewRef); };
+  }, [editor, webviewRef]);
   const replaceQuote = useCallback(
     (ref: string) => {
       setEditing(null);

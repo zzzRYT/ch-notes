@@ -1,5 +1,5 @@
 import React from "react";
-import { Text, TextInput } from "react-native";
+import { Alert, Text, TextInput } from "react-native";
 import { act, create } from "react-test-renderer";
 import { NoteRepoProvider, type Note, type NoteRepo, type NoteSearchHit } from "@/entities/note";
 import { useNoteDeleteStore } from "@/features/note/delete";
@@ -7,6 +7,7 @@ import { NoteEditor } from "@/widgets/note-editor";
 import { NoteListSidebar } from "../NoteListSidebar";
 import { NotesPage } from "../NotesPage";
 
+let mockFocused = true;
 let mockWidth = 400;
 const mockReadBody = jest.fn();
 const mockRunImport = jest.fn();
@@ -15,10 +16,11 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   default: () => ({ width: mockWidth, height: 800, scale: 1, fontScale: 1 }),
 }));
 jest.mock("expo-router", () => ({
+  useNavigation: () => ({ isFocused: () => mockFocused }),
   useRouter: () => ({ push: jest.fn() }),
   useFocusEffect: (cb: () => void | (() => void)) => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require("react").useEffect(cb, [cb]);
+    require("react").useEffect(() => mockFocused ? cb() : undefined, [cb, mockFocused]);
   },
 }));
 jest.mock("uniwind", () => ({ Uniwind: { setTheme: jest.fn(), updateCSSVariables: jest.fn() } }));
@@ -70,6 +72,7 @@ const repo = {
 const settle = (ms = 0) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 
 beforeEach(() => {
+  mockFocused = true;
   jest.useFakeTimers();
   searchNotes.mockClear();
   mockRunImport.mockReset();
@@ -266,5 +269,41 @@ it("태블릿에서 새 노트를 만들기 전에 저장하고 실패하면 만
   await press();
   expect(createNote).toHaveBeenCalledTimes(1);
   expect(tree.root.findByType(NoteListSidebar).props.selectedId).toBe("new");
+  act(() => tree.unmount());
+});
+
+it("뒤에 있는 목록은 회전해도 편집기를 열지 않고 돌아왔을 때만 연다", async () => {
+  mockWidth = 820;
+  const page = () => <NoteRepoProvider value={repo}><NotesPage /></NoteRepoProvider>;
+  let tree!: ReturnType<typeof create>;
+  await act(async () => { tree = create(page()); });
+  mockFocused = false;
+  mockWidth = 1180;
+  await act(async () => tree.update(page()));
+  expect(tree.root.findAllByType(NoteEditor)).toHaveLength(0);
+  mockFocused = true;
+  await act(async () => tree.update(page()));
+  expect(tree.root.findAllByType(NoteEditor)).toHaveLength(1);
+  act(() => tree.unmount());
+});
+
+it("좁아질 때 마지막 입력 저장에 실패하면 편집기를 유지하고 재시도 뒤 목록으로 간다", async () => {
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  mockWidth = 1180;
+  const page = () => <NoteRepoProvider value={repo}><NotesPage /></NoteRepoProvider>;
+  let tree!: ReturnType<typeof create>;
+  await act(async () => { tree = create(page()); });
+  const editor = tree.root.findByType(NoteEditor);
+  const body = [{ type: "paragraph", text: "회전 직전" }];
+  mockReadBody.mockResolvedValue(body);
+  update.mockRejectedValueOnce(new Error("db"));
+  mockWidth = 820;
+  await act(async () => tree.update(page()));
+  expect(tree.root.findByType(NoteEditor)).toBe(editor);
+  expect(update).toHaveBeenCalledWith("recent", expect.objectContaining({ body }));
+  await act(async () => { alert.mock.calls[0]![2]![1]!.onPress!(); });
+  expect(update).toHaveBeenCalledTimes(2);
+  expect(tree.root.findAllByType(NoteEditor)).toHaveLength(0);
+  alert.mockRestore();
   act(() => tree.unmount());
 });

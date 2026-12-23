@@ -149,16 +149,8 @@ function applyReplace(editor: import("@tiptap/core").Editor, r: VerseReplace) {
 }
 
 type Resolver = (t: VerseTrigger, editor: EditorBridge) => void;
-let resolver: Resolver | null = null;
-// RN(NoteEditor)이 마운트 때 등록한다.
-export function setVerseResolver(fn: Resolver | null) {
-  resolver = fn;
-}
-
-let editHandler: ((e: VerseEdit) => void) | null = null;
-export function setVerseEditHandler(fn: ((e: VerseEdit) => void) | null) {
-  editHandler = fn;
-}
+export const verseResolvers = new WeakMap<EditorBridge["webviewRef"], Resolver>();
+export const verseEditHandlers = new WeakMap<EditorBridge["webviewRef"], (e: VerseEdit) => void>();
 
 export const VerseQuoteBridge = new BridgeExtension<object, object, Msg>({
   tiptapExtension: VerseQuote,
@@ -168,8 +160,8 @@ export const VerseQuoteBridge = new BridgeExtension<object, object, Msg>({
     return false;
   },
   onEditorMessage: (message, bridge) => {
-    if (message?.type === TRIGGER) resolver?.(message.payload as VerseTrigger, bridge);
-    else if (message?.type === EDIT) editHandler?.(message.payload as VerseEdit);
+    if (message?.type === TRIGGER) verseResolvers.get(bridge.webviewRef)?.(message.payload as VerseTrigger, bridge);
+    else if (message?.type === EDIT) verseEditHandlers.get(bridge.webviewRef)?.(message.payload as VerseEdit);
     else return false;
     return true;
   },

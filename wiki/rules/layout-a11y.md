@@ -2,7 +2,7 @@
 
 상위 정책: [`POL-A11Y-001`](../policy/POL-ACCESSIBILITY.md)
 
-RN 컴포넌트 테스트 도구가 없으므로 이 계층은 **전부 수동 증거**다. 그래서 대문자 요구(MUST)를 쓰지 않는다 — 증거 없는 강제는 [`README.md` 3절](../README.md)의 규칙 위반이다.
+화면 전환은 컴포넌트 테스트로 확인하고, 실제 배치와 접근성은 수동으로 확인한다.
 
 ---
 
@@ -12,12 +12,13 @@ RN 컴포넌트 테스트 도구가 없으므로 이 계층은 **전부 수동 �
 id: RULE-UI-001
 policy: POL-A11Y-001
 requirement: SHOULD
-statement: 화면 너비 900px 이상이면 3-pane 태블릿 작업공간을, 미만이면 폰 목록·에디터 흐름을 쓴다. 같은 기준으로 성경이 사이드바가 되거나 하단 시트가 된다.
+statement: 화면 너비 900px 이상이면 3-pane 태블릿 작업공간을, 미만이면 폰 목록·에디터 흐름을 쓴다. 스택 뒤의 목록은 포커스를 되찾은 뒤에만 태블릿 작업공간을 연다. 좁아질 때는 RULE-EDIT-018에 따라 저장 후 목록으로 전환한다. 같은 기준으로 성경이 사이드바가 되거나 하단 시트가 된다.
 implemented_by:
   - apps/ch-life/src/shared/lib/useResponsiveLayout.ts (TABLET_BREAKPOINT)
   - apps/ch-life/src/pages/notes/ui/NotesPage.tsx
   - apps/ch-life/src/widgets/scripture-browser/ui/BibleBrowser.tsx
 verified_by:
+  - test: apps/ch-life/src/pages/notes/ui/__tests__/note-search.test.tsx#뒤에 있는 목록은 회전해도 편집기를 열지 않고 돌아왔을 때만 연다
   - manual: 태블릿 가로/세로 회전 시 레이아웃 전환
 confidence: 기록됨
 source:

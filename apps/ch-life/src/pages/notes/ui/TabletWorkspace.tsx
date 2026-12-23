@@ -50,7 +50,7 @@ function dayLabel(ts: number): string {
   return `${d.getDate()}일`;
 }
 
-export function TabletWorkspace() {
+export function TabletWorkspace({ onCompact }: { onCompact?: () => void }) {
   // lucide 아이콘 색만 prop으로.
   const { colors } = useTheme();
   const router = useRouter();
@@ -125,6 +125,27 @@ export function TabletWorkspace() {
       switchingRef.current = false;
     }
   }
+
+  // 좁아져도 웹뷰의 마지막 입력을 저장하기 전에는 작업공간을 내리지 않는다.
+  const latestSwitch = useRef(switchNote);
+  latestSwitch.current = switchNote;
+  useEffect(() => {
+    if (!onCompact) return;
+    let cancelled = false;
+    const leave = () => {
+      if (cancelled) return;
+      latestSwitch.current(async () => {
+        if (!cancelled) onCompact();
+      }).catch(() => {
+        if (!cancelled) Alert.alert("목록으로 돌아갈 수 없습니다", "저장 상태를 확인해 주세요.", [
+          { text: "취소", style: "cancel" },
+          { text: "다시 시도", onPress: leave },
+        ]);
+      });
+    };
+    leave();
+    return () => { cancelled = true; };
+  }, [onCompact]);
 
   async function openNote(id: string) {
     if (id === selectedId) return;
