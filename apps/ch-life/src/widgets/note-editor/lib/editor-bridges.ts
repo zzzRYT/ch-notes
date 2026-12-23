@@ -14,7 +14,8 @@ import {
   TenTapStartKit,
   type BridgeExtension,
 } from "@10play/tentap-editor";
-import type { AnyExtension, Node } from "@tiptap/core";
+import type { AnyExtension, Editor, Node } from "@tiptap/core";
+import { Highlight } from "@tiptap/extension-highlight";
 import { AudioMarkBridge } from "./audio-bridge";
 import { DocSyncBridge } from "./doc-sync-bridge";
 import { VerseQuoteBridge } from "./verse-bridge";
@@ -30,7 +31,6 @@ const UNSUPPORTED: BridgeExtension[] = [
   OrderedListBridge,
   ImageBridge,
   ColorBridge,
-  HighlightBridge,
 ];
 
 function withExtension(
@@ -40,6 +40,35 @@ function withExtension(
 ): BridgeExtension {
   return Object.assign(bridge.clone(), { tiptapExtension, tiptapExtensionDeps });
 }
+
+// 형광펜은 한 색이다. tentap 기본 브리지는 색을 속성으로 싣고 글자색 마크(TextStyle)까지
+// 끌고 와서, 색 없는 마크와 켜짐 상태로 바꾼다. `==글==` 입력·붙여넣기 규칙과 단축키는
+// 끈다 — 사용자가 친 `==`는 글자로 남아야 한다(RULE-EDIT-019).
+const highlight = Object.assign(
+  withExtension(
+    HighlightBridge,
+    Highlight.extend({
+      addCommands() {
+        return {
+          ...this.parent?.(),
+          toggleHighlight:
+            () =>
+            ({ commands }) =>
+              commands.toggleMark(this.name),
+        };
+      },
+      addInputRules: () => [],
+      addPasteRules: () => [],
+      addKeyboardShortcuts: () => ({}),
+    }),
+  ),
+  {
+    extendEditorState: (editor: Editor) => ({
+      isHighlightActive: editor.isActive("highlight"),
+      canToggleHighlight: editor.can().toggleHighlight(),
+    }),
+  },
+);
 
 // 저장 모델에 들여쓰기가 없다 — 항목은 문단 하나만 담고, Tab은 아무 일도 하지 않는다.
 const flatItem = (item: Node) =>
@@ -51,6 +80,7 @@ const flatItem = (item: Node) =>
   });
 
 const REPLACED: BridgeExtension[] = [
+  highlight,
   withExtension(HeadingBridge, HeadingBridge.tiptapExtension!.configure({ levels: [1, 2, 3] })),
   // 목록·제목·인용 카드가 인용문 안에 들어가면 저장 때 버려지거나 종류를 잃는다.
   withExtension(
@@ -79,6 +109,13 @@ const REPLACED: BridgeExtension[] = [
     TaskListBridge.tiptapExtensionDeps!.map((item) => flatItem((item as Node).configure({ nested: false }))),
   ),
 ];
+
+declare module "@10play/tentap-editor" {
+  interface BridgeState {
+    isHighlightActive: boolean;
+    canToggleHighlight: boolean;
+  }
+}
 
 export const EDITOR_BRIDGES: BridgeExtension[] = [
   ...TenTapStartKit.filter((b) => !UNSUPPORTED.includes(b)).map(
