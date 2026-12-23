@@ -84,13 +84,21 @@ source:
 id: RULE-AUDIO-005
 policy: POL-PRIVACY-001
 requirement: MUST NOT
-statement: 녹음 파일을 전송하거나 마크다운 내보내기에 넣지 않는다. Android 클라우드 백업에서 recordings/를 제외한다.
+statement: 녹음 파일을 전송하거나 마크다운 내보내기에 넣지 않는다. Android 클라우드 백업에서 recordings/를 제외한다. iOS는 Documents/recordings에만 백업 제외 속성을 설정한다.
 implemented_by:
   - apps/ch-life/app.config.ts (withoutRecordingBackup)
+  - apps/ch-life/modules/recording-backup/ios/RecordingBackupModule.swift
+  - apps/ch-life/src/features/note/record/model/files.ts
   - apps/ch-life/src/entities/note/api/markdown-serialize.ts
 verified_by:
+  - test: apps/ch-life/src/features/note/record/model/__tests__/files.test.ts#iOS는 기존 녹음이 있는 앱 시작과 폴더 재생성, 저장 때마다 백업 제외를 확인한다
+  - test: apps/ch-life/src/features/note/record/model/__tests__/files.test.ts#백업 제외 실패 시 새 녹음을 막고 임시 파일과 표시를 보존해 재시작 때 복구한다
   - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/audio-bridge.test.ts#마크다운 내보내기에는 녹음 위치가 들어가지 않는다
 confidence: 기록됨
 source:
   - wiki/decisions/ADR-0032-sermon-recording.md
 ```
+
+iOS는 실행 시 기존 폴더가 있으면 복구·정리 전에, 녹음 시작 때는 폴더 생성 직후, 저장·복구 때는 파일을 쓰기 전에 `isExcludedFromBackup`을 설정하고 다시 읽는다. 기존 파일과 새 파일 모두 폴더 단위로 제외한다. Expo Audio 임시 파일은 운영체제가 백업하지 않는 `Library/Caches/ExpoAudio`에 있다.
+
+속성 설정·확인에 실패하면 해당 작업을 중단한다. 저장 중이었다면 임시 파일과 `.pending`을 남겨 다음 실행 때 재시도한다. 모듈이 없는 이전 설치본에서는 기존 동작을 유지하며 백업 제외를 보장할 수 없다. Android 기기 간 직접 전송 규칙은 유지한다.

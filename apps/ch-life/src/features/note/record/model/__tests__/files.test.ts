@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { deleteRecording, finalizeRecording, listRecordings, markPending, recoverRecordings } from "../files";
 
 // 메모리 파일시스템 — expo-file-system의 쓰는 부분만.
@@ -85,4 +86,55 @@ test("녹음 삭제는 그 녹음만 지운다", () => {
   mockFs.set("doc/recordings/n1/200.m4a", adts);
   deleteRecording("n1", "100");
   expect(listRecordings("n1").map((r) => r.id)).toEqual(["200"]);
+});
+
+const mockExclude = jest.fn(() => true);
+const mockLookup = jest.fn((): { exclude: typeof mockExclude } | null => ({ exclude: mockExclude }));
+jest.mock("expo-modules-core", () => ({
+  requireOptionalNativeModule: (name: string) => {
+    expect(name).toBe("RecordingBackup");
+    return mockLookup();
+  },
+}));
+
+test("iOS는 기존 녹음이 있는 앱 시작과 폴더 재생성, 저장 때마다 백업 제외를 확인한다", async () => {
+  mockExclude.mockClear();
+  mockFs.set("doc/recordings/old/1.aac", adts);
+  await recoverRecordings(async () => true, () => false);
+  expect(mockExclude).toHaveBeenCalledTimes(1);
+  expect(mockFs.get("doc/recordings/old/1.aac")).toBe(adts);
+  mockFs.clear();
+  interrupted("new", "2");
+  expect(mockExclude).toHaveBeenCalledTimes(2);
+  await finalizeRecording("new", "2");
+  expect(mockExclude).toHaveBeenCalledTimes(3);
+});
+
+test("백업 제외 실패 시 새 녹음을 막고 임시 파일과 표시를 보존해 재시작 때 복구한다", async () => {
+  mockExclude.mockReturnValueOnce(false);
+  expect(() => markPending("n1", "1", TEMP)).toThrow();
+  expect(mockFs.size).toBe(0);
+  interrupted("n1", "2", new Uint8Array([1]));
+  mockExclude.mockImplementationOnce(() => { throw new Error("io"); });
+  await expect(finalizeRecording("n1", "2")).rejects.toThrow("io");
+  expect(mockFs.has("doc/recordings/n1/2.pending")).toBe(true);
+  expect(mockFs.has("cache/ExpoAudio/rec.aac")).toBe(true);
+  await recoverRecordings(async () => true, () => false);
+  expect([...mockFs.keys()]).toEqual(["doc/recordings/n1/2.aac"]);
+});
+
+test("모듈이 없는 기존 설치본과 Android는 기존 저장 경로를 쓴다", async () => {
+  mockLookup.mockReturnValueOnce(null).mockReturnValueOnce(null);
+  interrupted("n1", "1");
+  await finalizeRecording("n1", "1");
+  const os = jest.replaceProperty(Platform, "OS", "android");
+  try {
+    mockLookup.mockClear();
+    interrupted("n1", "2");
+    await finalizeRecording("n1", "2");
+    expect(mockLookup).not.toHaveBeenCalled();
+    expect(listRecordings("n1")).toHaveLength(2);
+  } finally {
+    os.restore();
+  }
 });
