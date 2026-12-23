@@ -1,18 +1,5 @@
-name: EAS Submit (native -> store review)
+name: EAS Submit
 
-# 네이티브 릴리스 전체 체인: EAS Build -> 스토어 제출(심사 제출까지)을 한 번에.
-# aside CLI(브라우저 자동화)는 은퇴 - 공식 API 경로(EAS Submit)만 쓴다.
-#
-# 필요한 Secrets (Settings -> Secrets and variables -> Actions):
-#   EXPO_TOKEN                - EAS CLI 인증 (eas-build.yml과 같은 값)
-#   PLAY_SERVICE_ACCOUNT_JSON - Play 서비스 계정 키 JSON 원문 통째로
-#   ASC_API_KEY_P8            - App Store Connect API 키(.p8) 원문 통째로
-# ASC 키 ID·Issuer·App ID·Team ID는 eas.json에 이미 들어 있다.
-#
-# Android 트랙은 실행 시 선택한다(기본 production - PR #73에서 eas.json 기본값도 production으로 변경).
-# alpha를 고르면 콘솔에서 수동 승격한다. releaseStatus=completed + changesNotSentForReview=false.
-# iOS는 ASC API 키로 업로드 + 심사 제출까지 시도한다.
-# Apple이 새 설문을 내거나 최초 제출이 막히면 콘솔에서 마무리한다.
 "on":
   workflow_dispatch:
     inputs:
@@ -31,12 +18,24 @@ defaults:
   run:
     working-directory: apps/ch-life
 
+permissions:
+  contents: read
+
+concurrency: eas-submit-${{ github.ref }}
+
 jobs:
+  ci:
+    if: startsWith(github.ref, 'refs/heads/release/')
+    uses: ./.github/workflows/ci.yml
+
   build-and-submit:
+    needs: ci
     name: Build & submit (${{ inputs.platform }})
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -50,53 +49,61 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/ch-life/pnpm-lock.yaml
 
-      - name: Setup EAS
-        uses: expo/expo-github-action@v8
-        with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
-
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Restore submit credentials from secrets
-        # eas.json의 submit 자격증명 경로(./credentials/*)에 Secret 원문을 복원한다.
-        # 로컬 credentials/ 파일은 gitignore라 CI의 출처가 될 수 없다.
-        env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
         run: |
-          mkdir -p credentials
-          test -n "$PLAY_SERVICE_ACCOUNT_JSON" || { echo "::error::PLAY_SERVICE_ACCOUNT_JSON secret이 없습니다"; exit 1; }
-          test -n "$ASC_API_KEY_P8" || { echo "::error::ASC_API_KEY_P8 secret이 없습니다"; exit 1; }
-          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > credentials/play-service-account.json
-          printf '%s' "$ASC_API_KEY_P8" > credentials/AuthKey_58F737893F.p8
-          chmod 600 credentials/*
+          pnpm install --ignore-workspace --frozen-lockfile
+          npm install --global eas-cli@28.5.0
 
-      - name: EAS build (wait for completion)
-        # --no-wait가 아니라 --wait: 제출이 같은 job에서 이어지므로 빌드 완료를 기다린다.
+      - name: Build and verify all requested IDs
+        id: builds
         env:
+          PLATFORM: ${{ inputs.platform }}
+          TRACK: ${{ inputs.android_track }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           HOT_UPDATER_BASE_URL: ${{ vars.HOT_UPDATER_BASE_URL }}
-          HOT_UPDATER_PRIVATE_KEY: ${{ secrets.HOT_UPDATER_PRIVATE_KEY }}
         run: |
-          eas build --profile production --platform "${{ inputs.platform }}" \
-            --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
-          jq -e 'if type == "array" then . else [.] end | all(.status == "finished")' \
-            "$RUNNER_TEMP/build.json" > /dev/null \
-            || { echo "::error::빌드가 finished 상태가 아닙니다"; exit 1; }
-          jq -r 'if type == "array" then .[] else . end | "\(.platform):\(.id)"' \
-            "$RUNNER_TEMP/build.json" | tee "$RUNNER_TEMP/builds.txt"
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/release/* ]]
+          [[ "$PLATFORM" =~ ^(all|android|ios)$ && "$TRACK" =~ ^(production|alpha)$ ]]
+          : "${EXPO_TOKEN:?}" "${HOT_UPDATER_BASE_URL:?}"
+          eas build --profile production --platform "$PLATFORM" --non-interactive --wait --json |
+            jq -ers --arg target "$PLATFORM" --arg sha "$GITHUB_SHA" '
+              if length != 1 then error("Expected one build response") else .[0] end |
+              (if $target == "all" then ["android","ios"] else [$target] end) as $expected |
+              if type == "array" and (map(.platform | ascii_downcase) | sort) == $expected
+                and (map(.id | ascii_downcase) | unique | length) == length
+                and all(.status == "FINISHED" and .buildProfile == "production"
+                  and .gitCommitHash == $sha
+                  and (.id | test("\\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\z"; "i")))
+              then .[] | "\(.platform | ascii_downcase)=\(.id)"
+              else error("Unexpected build set or failed build") end
+            ' >> "$GITHUB_OUTPUT"
 
-      - name: Submit to stores (up to review)
+      - name: Submit to Google Play
+        if: steps.builds.outputs.android
         env:
-          ANDROID_TRACK: ${{ inputs.android_track }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          TRACK: ${{ inputs.android_track }}
+          BUILD_ID: ${{ steps.builds.outputs.android }}
         run: |
-          while IFS=: read -r plat bid; do
-            if [ "$plat" = "android" ]; then
-              eas submit --platform android --profile production --id "$bid" \
-                --track "$ANDROID_TRACK" --non-interactive
-            else
-              eas submit --platform ios --profile production --id "$bid" \
-                --non-interactive
-            fi
-          done < "$RUNNER_TEMP/builds.txt"
+          umask 077
+          mkdir credentials
+          trap 'rm -f credentials/play-service-account.json; rmdir credentials' EXIT
+          printf '%s' "${PLAY_KEY:?}" > credentials/play-service-account.json
+          unset PLAY_KEY
+          eas submit --platform android --profile "$TRACK" --id "$BUILD_ID" --non-interactive --wait
+
+      - name: Upload to App Store Connect (manual review submission)
+        if: steps.builds.outputs.ios
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          ASC_KEY: ${{ secrets.ASC_API_KEY_P8 }}
+          BUILD_ID: ${{ steps.builds.outputs.ios }}
+        run: |
+          umask 077
+          mkdir credentials
+          trap 'rm -f credentials/AuthKey_58F737893F.p8; rmdir credentials' EXIT
+          printf '%s' "${ASC_KEY:?}" > credentials/AuthKey_58F737893F.p8
+          unset ASC_KEY
+          eas submit --platform ios --profile production --id "$BUILD_ID" --non-interactive --wait

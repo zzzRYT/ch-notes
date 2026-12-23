@@ -63,7 +63,7 @@ Google Play는 **앱의 첫 AAB는 반드시 콘솔에서 수동 업로드**해�
 ## 3. 제출 — GitHub Actions 자동 체인 (정본 경로)
 
 `release/<버전>` 가지에서 같은 커밋의 CI를 거치는 **EAS Submit**(`.github/workflows/eas-submit.yml`)를
-수동 워크플로를 실행합니다. platform과 `android_track`을 고르면 빌드(`--wait`) 뒤 제출까지 한 번에 갑니다.
+수동으로 실행합니다. platform과 `android_track`을 고르면 빌드(`--wait`) 뒤 제출까지 한 번에 갑니다.
 aside CLI(브라우저 자동화)는 은퇴했습니다.
 
 필요한 Secrets (Settings → Secrets and variables → Actions):
@@ -71,7 +71,7 @@ aside CLI(브라우저 자동화)는 은퇴했습니다.
 | Secret | 내용 |
 |---|---|
 | `EXPO_TOKEN` | EAS CLI 인증 토큰 |
-| `PLAY_SERVICE_ACCOUNT_JSON` | 위 1절의 서비스 계정 키 JSON 원문 통째로 |
+| `PLAY_SERVICE_ACCOUNT_JSON` | Android 대상일 때만 서비스 계정 키 JSON 원문 통째로 |
 | `ASC_API_KEY_P8` | iOS 대상일 때만 App Store Connect API 키(.p8) 원문 |
 
 `android_track` 기본값은 `production`이라서 `releaseStatus: completed` +
@@ -87,7 +87,6 @@ eas submit --platform android --profile production --id <ANDROID_BUILD_ID> --non
 
 - 제출 실행 환경에 `EXPO_TOKEN`과 서비스 계정 키가 준비되어 있어야 합니다. 키는 Git에 넣거나 출력하지 않습니다.
 - 성공하면 Play Console production 트랙에 반영되고 Google 검토를 통과하면 공개됩니다. 서비스 계정에 **프로덕션 출시** 권한이 있어야 합니다.
-
 - 테스트 트랙 제출은 `--profile alpha`를 사용합니다.
 
 ### 공개 직전에 한 번 더 확인하려면
