@@ -11,6 +11,7 @@ verified_by:
   - test: apps/ch-life/src/entities/note/model/__tests__/types.test.ts
   - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts#editionId 없이 저장된 인용은 읽을 때 번들 판본으로 채워진다
   - test: apps/ch-life/src/features/scripture/insert/model/__tests__/insert-verse.test.ts
+  - test: apps/ch-life/src/widgets/note-editor/lib/__tests__/editor-formats.test.ts
 confidence: 코드추론
 ```
 
@@ -21,13 +22,15 @@ type Note = {
   id: string;                 // RULE-NOTE-003 (ULID 아님)
   title: string | null;       // 설교 제목
   body: BlockNode[];          // DB에는 body_json TEXT로 직렬화
-  createdAt: number;          // epoch ms — 목록 정렬·그룹핑 기준
-  updatedAt: number;          // epoch ms — update마다 자동 갱신
+  createdAt: number;          // epoch ms — 목록 기본 정렬·그룹핑 기준
+  updatedAt: number;          // epoch ms — update마다 자동 갱신, 수정일 정렬·그룹핑 기준
   citedRefs: string[];        // body에서 파생, 저장 시 재계산 (RULE-EDIT-009)
   sermonDate: string | null;  // "YYYY-MM-DD"
   preacher: string | null;
   location: string | null;
   scripture: string | null;   // 생명양식 = 대표 본문, citedRefs와 별개
+  notebook: string | null;    // 노트북 이름, 0 또는 1개 (RULE-NOTE-009)
+  tags: string[];             // 태그 이름, 중복 없음
 };
 ```
 
@@ -36,7 +39,9 @@ type Note = {
 ## BlockNode
 
 ```ts
-type BlockNode =
+type AudioAt = { rec: string; ms: number };   // 녹음 id(시작 epoch ms)와 그 안의 위치
+
+type BlockNode =        // quote를 뺀 블록은 모두 선택 필드 at?: AudioAt를 가질 수 있다
   | { type: "paragraph";  text: string }
   | { type: "heading";    level: 1 | 2 | 3; text: string }
   | { type: "bullet";     text: string }
@@ -45,10 +50,14 @@ type BlockNode =
   | { type: "quote";      ref: string; verses: CitationVerse[]; status: "loading" | "loaded" | "error"; editionId?: string };
 ```
 
-- `quote`(성경 인용)를 뺀 모든 블록은 `text: string` 하나를 갖는다. 인라인 강조는 그 문자열 안의 경량 마크다운이다([`RULE-EDIT-010`](../rules/editor-insert.md)).
+- `quote`(성경 인용)를 뺀 모든 블록은 `text: string` 하나를 갖는다. 인라인 강조는 그 문자열 안의 경량 마크다운이고, 형광펜은 보이지 않는 `U+2062`…`U+2064` 쌍이다([`RULE-EDIT-010`](../rules/editor-insert.md)). 형광펜은 새 블록 타입이 아니라 글자라, 옛 번들이 열어도 글자가 남는다([`RULE-OTA-009`](../rules/release.md)).
 - `status`의 `loading`/`error`는 **어떤 코드도 생성하지 않는다**([`RULE-EDIT-007`](../rules/editor-insert.md)).
-- `bullet`은 툴바 목록 버튼으로 입력한다([`RULE-EDIT-016`](../rules/editor-insert.md)). `heading`/`todo`/`blockquote`를 **입력할 UI는 없다** — 마크다운 가져오기로만 들어오고, 편집기에서는 평범한 문단처럼 보이지만 고친 글자는 타입을 유지한 채 저장된다([`drift.md`](../drift.md) B28).
+- `heading`·`bullet`·`todo`·`blockquote`는 키보드 위 툴바([`RULE-EDIT-015`](../rules/editor-insert.md))와 "/" 메뉴, 입력 단축(`# `·`- `·`[] `·`> `)으로 만든다. "/" 메뉴에는 제목 1·2만 있고 3은 툴바·`### `·단축키로 만든다.
+- **이 타입이 담지 못하는 서식은 에디터에도 없다**([`RULE-EDIT-019`](../rules/editor-insert.md)) — 링크·취소선·코드·번호 목록·제목 4–6·들여쓰기. 여기에 타입을 더하면 `editor-bridges.ts`의 스키마, `rich-doc.ts`의 변환, 툴바를 함께 연다.
+- `blockquote`의 `text`에서 `\n` 하나는 에디터 문단 하나의 경계다.
 - **인용 블록은 `makeQuoteBlock(ref, verses, editionId)`로만 만든다**(`citation.ts`). 예외는 마크다운 파서 하나다([`drift.md`](../drift.md) B14).
+
+- `at`은 녹음 중에 새로 쓴 블록에만 있다([`RULE-AUDIO-003`](../rules/sermon-recording.md)). 추가 필드라 옛 번들은 무시하고, 마크다운에는 싣지 않는다. 녹음 파일은 노트 DB와 별도로 백업에서 제외하도록 설정한다([`RULE-AUDIO-005`](../rules/sermon-recording.md)). 기기 교체나 앱 삭제 뒤 노트만 복원되는 등 해당 녹음이 없으면 듣기 버튼을 표시하지 않는다.
 
 ## Citation Snapshot — `quote`와 `editionId`
 
@@ -67,6 +76,8 @@ type CitationVerse = { book: string; chapter: number; verse: number; text: strin
 ```
 
 `book`은 성경 엔티티의 `BookCode`(예: `"Col"`)와 같은 문자열이지만 타입으로 묶지 않는다 — 노트 엔티티는 성경 엔티티를 import하지 않는다. 성경 엔티티의 `Verse`와 모양이 같아 구조적으로 호환된다. 계획 문서에 있던 `translation` 필드는 블록 단위의 `editionId`가 대신한다.
+
+성경에서 노트를 찾을 때는 `quote.verses`에 실제로 저장된 각 절의 `book`·`chapter`·`verse`만 연결 키로 쓴다. 범위의 중간 절도 포함하며, 같은 노트 안의 중복은 한 건이다. 대표 본문 `scripture`(생명양식), `ref`·`citedRefs` 문자열, 판본과 절 본문은 판별에 쓰지 않는다([RULE-BIBLE-008](../rules/bible-reader.md), [CONTRACT-NOTE-REPO](CONTRACT-NOTE-REPO.md)).
 
 ## Settings
 

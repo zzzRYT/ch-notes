@@ -12,6 +12,7 @@ export type SermonMetaHeaderProps = {
   title: string | null;
   sermonDate: string | null;
   preacher: string | null;
+  listPreacherNames: () => Promise<string[]>;
   location: string | null;
   scripture: string | null;
   onChangeTitle: (v: string | null) => void;
@@ -33,6 +34,30 @@ export function SermonMetaHeader(props: SermonMetaHeaderProps) {
   const { colors, fontScale } = useTheme();
   const [dateOpen, setDateOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const preacherRequest = useRef(0);
+  const [preacherNames, setPreacherNames] = useState<string[]>([]);
+  const [preacherPicked, setPreacherPicked] = useState(false);
+
+  async function loadPreachers() {
+    const request = ++preacherRequest.current;
+    setPreacherPicked(false);
+    // 조회 실패 시에도 직접 입력은 그대로 유지한다.
+    const names = await props.listPreacherNames().catch(() => []);
+    if (request === preacherRequest.current) setPreacherNames(names);
+  }
+
+  function clearSuggestions() {
+    preacherRequest.current++;
+    setPreacherNames([]);
+  }
+
+  const query = (props.preacher ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  const suggestions = preacherPicked
+    ? []
+    : preacherNames
+        .filter((name) => name !== props.preacher && name.toLowerCase().includes(query))
+        .slice(0, 3);
+
   // 키보드로 달력 버튼에 닿았는지 — 포커스 링과, 달력이 닫힐 때 포커스를 돌려줄지 판단에 쓴다.
   const [calendarFocused, setCalendarFocused] = useState(false);
   const calendarFocusedRef = useRef(false);
@@ -209,16 +234,43 @@ export function SermonMetaHeader(props: SermonMetaHeaderProps) {
           ref={preacherRef}
           className={`${INPUT} text-body`}
           value={props.preacher ?? ""}
-          onChangeText={(t) => props.onChangePreacher(toNull(t))}
+          onFocus={loadPreachers}
+          onBlur={clearSuggestions}
+          onChangeText={(t) => {
+            setPreacherPicked(false);
+            props.onChangePreacher(toNull(t));
+          }}
           placeholder="설교자 이름"
           placeholderTextColorClassName="text-ink-3"
           accessibilityLabel="설교자"
+          accessibilityHint="직접 입력하거나 아래에 후보가 있으면 이름을 선택하세요"
           maxLength={60}
           returnKeyType="next"
           submitBehavior="submit"
-          onSubmitEditing={() => focusNext("preacher")}
+          onSubmitEditing={() => {
+            clearSuggestions();
+            focusNext("preacher");
+          }}
         />
       </View>
+      {suggestions.length > 0 && (
+        <View className="flex-row flex-wrap gap-1.5">
+          {suggestions.map((name) => (
+            <Pressable
+              key={name}
+              accessibilityRole="button"
+              accessibilityLabel={`설교자 ${name} 선택`}
+              className="max-w-full min-w-touch min-h-touch justify-center rounded-8 px-3 py-2 bg-accent-soft active:opacity-60"
+              onPress={() => {
+                props.onChangePreacher(name);
+                setPreacherPicked(true);
+              }}
+            >
+              <Text className="font-body text-body text-ink">{name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
 
       <View className={ROW}>
         <Text className={LABEL}>장소</Text>

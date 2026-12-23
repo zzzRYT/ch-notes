@@ -19,7 +19,7 @@
 | A5 | 인용 블록 3상태(Loading/Loaded/Error) | 항상 loaded, 나머지는 도달 불가 | [`RULE-EDIT-007`](rules/editor-insert.md) |
 | A6 | 설정은 MMKV | `settings.json` 파일 | [`ADR-0004`](decisions/ADR-0004-settings-file.md) |
 | A7 | 목록 정렬 `updatedAt DESC` | `created_at DESC` | [`ADR-0008`](decisions/ADR-0008-created-at-ordering.md) |
-| A8 | FTS에 `body_text` 색인 | 빈 문자열로 색인 → 본문 검색 불가 | [`ADR-0007`](decisions/ADR-0007-fts-scope.md) |
+| ~~A8~~ | ~~FTS에 `body_text` 색인~~ | **해소(2026-12-22, #86)** — 계획대로 본문 평문을 색인한다 | [`ADR-0030`](decisions/ADR-0030-note-body-index.md) |
 | A9 | FTS `content='notes'` 외부 콘텐츠 테이블 | 독립 테이블 + 트리거 3개 | [`CONTRACT-DB-NOTES`](contracts/CONTRACT-DB-NOTES.md) |
 | A10 | 개역한글 1961, 공공도메인 | Open Bible 한국어판, CC BY-SA 4.0 | [`ADR-0009`](decisions/ADR-0009-bible-source.md) |
 | A11 | ref 파서는 `bible-passage-reference-parser` + 한국어 어댑터 | 의존성 없는 자체 별칭 표 | [`RULE-REF-002`](rules/scripture-ref.md) — 근거 미기록 |
@@ -31,7 +31,7 @@
 | A17 | 전체 백업 zip export/import | 없음 | [`RULE-MD-008`](rules/share-markdown.md) |
 | A18 | 시스템 공유로 `.md` 열기(iOS `LSItemContentTypes` / Android intent-filter) | 없음 — 파일 선택 가져오기만 | [`RULE-MD-008`](rules/share-markdown.md) |
 | A19 | 성경 검색 `골 3:20` 입력 시 20절로 스크롤+강조 | 장까지만 이동 | [`RULE-BIBLE-002`](rules/bible-reader.md) |
-| A20 | 절 삽입 시 토스트 "추가됨" | 없음 | [`RULE-BIBLE-007`](rules/bible-reader.md) |
+| A20 | 절 삽입 시 토스트 "추가됨" | 해소 — useNoteDraft.insertRef가 성공·실패 배너를 표시 | [`RULE-BIBLE-007`](rules/bible-reader.md) |
 | A21 | 브라우저 삽입은 **커서 위치**에 | 본문 맨 끝에 추가 | [`RULE-BIBLE-006`](rules/bible-reader.md) |
 | A22 | import 충돌 모달에 "모두 적용" 체크박스 | 없음(파일 한 개씩) | [`RULE-MD-006`](rules/share-markdown.md) |
 | A23 | 노트 카드에 인용 ref 칩 최대 3개 | 설교자·생명양식 표시로 대체 | [`RULE-NOTE-008`](rules/note-persistence.md) |
@@ -66,16 +66,8 @@ FSD 전환([`ADR-0024`](decisions/ADR-0024-fsd-ddd-architecture.md))에서 `apps
 ### B7. 태블릿에는 메타 헤더 → 본문 포커스 핸드오프가 없다
 `TabletWorkspace`는 `SermonMetaHeader`에 `onSubmitLast`를 넘기지 않는다. 폰에서는 되고 태블릿에서는 안 되는 동작이다. → [`RULE-UI-002`](rules/layout-a11y.md)
 
-### B8. 태블릿 검색과 폰 검색이 다른 구현
-폰은 `repo.searchNotes`(FTS)를, 태블릿 사이드바는 메모리 목록 필터링을 쓴다. 차이가 세 가지다.
-
-| | 폰 | 태블릿 사이드바 |
-|---|---|---|
-| 매칭 | FTS5 접두(토큰 경계) | `includes()` 부분 문자열 |
-| 대상 | 전체 `notes_fts` | `listRecent({limit:200})`로 **미리 불러온 200건만** |
-| 본문 | 안 걸림 | 제목 없는 노트는 `noteTitleOrFallback`이 본문 앞 40자로 대체 → **본문 일부가 걸린다** |
-
-세 번째가 특히 문제다 — [`RULE-SEARCH-001`](rules/search.md)의 "본문 검색은 동작하지 않는다"가 태블릿에서는 그대로 참이 아니다.
+### B8. ~~태블릿 검색과 폰 검색이 다른 구현~~ (2026-12-22 해소, #86)
+태블릿 사이드바가 미리 불러온 200건을 부분 문자열로 거르던 메모리 필터를 지우고 폰과 같은 `useNoteSearch` → `repo.searchNotes`를 쓴다. 태블릿에서 되던 **단어 중간 일치는 없어졌다** — `설교`로 `주일설교`를 찾던 사용자에게는 줄어든 동작이다. → [`RULE-SEARCH-001`](rules/search.md), [`RULE-SEARCH-002`](rules/search.md)
 
 ### B9. 테마 토큰이 두 세대 공존
 `ThemeProvider`의 팔레트에 남은 구 필드와 신 토큰(`ink/paper/rule/ink2..4`)이 일부 공존한다. **완전히 중복된 네 필드는 2026-10-07에 제거했다** — `surface→paper`, `text→ink`, `line→rule`, `quoteBar→ink4`. 네 변형에서 각 값이 같아 색 변화는 없다.
@@ -130,6 +122,8 @@ FSD 전환에서 인용 블록 생성은 `apps/ch-life/src/entities/note/model/c
 `.npmrc`에 `ignore-workspace=true`를 넣어도 **무시된다**(직접 확인). CLI 플래그만 유효해서 세 워크플로(`ci.yml`·`eas-update.yml`·`eas-build.yml`)에 `--ignore-workspace`를 붙여 막아 두었었다.
 
 **2026-09-06에 원인을 걷어냈다** — 루트 `package.json`·`pnpm-lock.yaml`·`pnpm-workspace.yaml`과 `packages/editor-core` 스캐폴드를 `main`에서 제거했다 — 스캐폴드를 `main`에 둘 것인가라는 질문(옛 E15)의 답이다. 앱을 아무도 소비하지 않는 패키지 하나 때문에 세 워크플로가 우회 플래그를 달고 있을 이유가 없다. 플래그도 함께 지웠다. Phase 2를 시작할 때 브랜치에서 다시 세우고, 앱이 실제로 그 패키지를 쓰기 전까지 `main`에 올리지 않는다(`docs/editor-core/extraction-plan.md`).
+
+**1.1.0에서 #84 스캐폴드 복원.** 세 워크플로에 우회 플래그가 남아 있다는 계약 설명을 바로잡았다. 워크스페이스를 `packages/`로 격리해 앱 설치와 분리하고 패키지는 별도 CI 작업에서 검증한다.
 
 ### B19. R2 자격증명 형식 오류로 OTA 실패 — 해소됨
 `hot-updater` 전환 직후 OTA 워크플로가 **같은 지점에서 실패했다**(`33952417840`, `33954929255`).
@@ -225,6 +219,8 @@ collapse 토글은 `focus`(기본 변형)의 기본 블록 스타일이라 **사
 
 **2026-09-26 갱신.** `handleCommit`은 이제 `quote`가 아닌 모든 텍스트 블록의 글자를 **타입을 유지한 채** 저장한다(`{ ...prev, text }`) — 입력이 버려지는 문제는 사라졌다. `bullet`은 글머리 기호와 함께 그려지고 입력 UI가 생겼다([`RULE-EDIT-016`](rules/editor-insert.md)). 남은 것: `heading`의 크기, `todo`의 체크박스, `blockquote`의 모양은 여전히 화면에 나타나지 않는다.
 
+**2026-12-22 갱신.** 위 내용은 모두 네이티브 에디터(B32 — 앱에 연결되지 않음) 이야기다. 현재 앱의 WebView 에디터는 여섯 종류를 모두 제 모양으로 그리고 입력받는다. `CONTRACT-DOMAIN-NOTE`의 "입력할 UI는 없다"를 고쳤다.
+
 ### B29. ~~글자 크기를 고르는 화면이 정작 `fontScale`을 쓰지 않는다~~ **해소(2026-09-20)**
 `src/pages/settings/ui/SettingsPage.tsx`에 `scaled`가 0건이어서 '크게'·'아주 크게'를 고르는 칩도 그 설명 문구도 배율을 받지 않았다. B27과 함께 해소 — 설정 화면의 텍스트는 전부 `text-label`·`text-body`·`text-caption` 토큰이다. → B27
 
@@ -250,10 +246,18 @@ collapse 토글은 `focus`(기본 변형)의 기본 블록 스타일이라 **사
 
 **2026-10-26 하위 항목 — 글머리·할 일·제목·인용문 안 인용 확정.** WebView 에디터는 인용 트리거를 최상위 문단에서만 보내서(`verse-bridge.ts`의 옛 가드), "/" 메뉴나 마크다운 입력 규칙으로 만든 제목·글머리·할 일·인용문 안에서는 `창1:2` + space/Enter가 아무 일도 하지 않았다. [`RULE-EDIT-016`](rules/editor-insert.md)의 "글머리 안에서 확정되면 앞은 글머리로 남고 뒤는 문단"은 네이티브 에디터에만 있던 동작이었다. 이제 WebView도 같은 결과를 낸다(`verse-insert.ts`) — 다만 목록 가운데 항목이면 목록이 둘로 갈라진다는 점, 중첩 목록·목록 안 인용문·항목의 둘째 이후 문단·코드 블록에서는 여전히 확정하지 않는다는 점이 다르다. 이 가드를 단순히 풀지 않은 이유: 중첩된 인용 노드는 `docToBlocks`가 저장 때 버린다. 위키가 이 동작을 적지 않았던 것도 이 어긋남의 일부였다([`RULE-EDIT-001`](rules/editor-insert.md)).
 
+**2026-12-22 갱신(#85).** `RULE-EDIT-010`·`015`·`016`이 네이티브 `TextInput` 에디터를 기준으로 적혀 있어 앱과 달랐다. 셋을 WebView 에디터 기준으로 다시 썼다. WebView는 저장하지 못하는 서식(링크·취소선·코드·번호 목록·제목 4–6·중첩 목록)을 적용할 수 있게 보여 주었고, 인용문 안의 목록은 글자까지 저장에서 빠졌다. 이제 그 서식은 스키마에 없다([`RULE-EDIT-019`](rules/editor-insert.md)). ⑵(네이티브 에디터 코드를 걷어낼지)는 그대로 남았다.
+
+RULE-EDIT-008의 800ms는 연결되지 않은 네이티브 문단 기준이었다. WebView의 doc-sync-bridge와 자동저장이 각각 500ms를 기다리는 현재 동작으로 정정했다.
+
 ### B33. ~~WebView 노트 본문에 테마 설정 세 축이 연결되지 않았다~~ **해소(2026-10-09)**
 `ThemeProvider`는 `fontScale`·`fontStack`·`blockStyle`을 계산했지만 `RichNoteEditor`는 색만 CSS로 전달했다. 본문은 17px로 고정되고 인용도 항상 왼쪽 선 모양이었다. `RULE-SET-004`의 인용 모양 설명과 `RULE-SET-005`의 본문 배율 설명은 현재 편집기에는 맞지 않았다.
 
 `editorThemeCss`로 첫 HTML과 이후 CSS 갱신에 다섯 테마 축을 모두 전달한다. 인용 접기는 DOM 표시만 바꾸며, `verse-appearance.test.ts`가 구절 JSON 유지·참조 편집 이벤트 분리·다른 모양 선택 시 본문 복귀를 확인한다. 설정은 별도 테마 변경 페이지에서 견본과 함께 선택한다. 태블릿에도 폰과 같은 한 열 견본 화면을 쓴다(전체 예시 노트 미리보기는 제거).
+
+### B34. ~~회전하면 뒤에 있는 목록도 WebView를 열어 편집기 메시지가 섞였다~~ **해소(2026-12-23)**
+
+RULE-UI-001은 너비만 설명했지만 스택 뒤의 목록도 너비를 따라 작업공간을 열었다. 두 편집기가 같은 리스너를 쓰면서 먼저 사라진 편집기가 다른 편집기의 준비 알림까지 끊을 수 있었다. 목록의 포커스와 WebView별 리스너를 구분하고, 좁아질 때도 RULE-EDIT-018의 저장 절차를 적용했다. 화면 배치 규칙의 수동 검증 전용 설명도 현재 컴포넌트 테스트에 맞췄다.
 
 ---
 
@@ -264,8 +268,8 @@ collapse 토글은 `focus`(기본 변형)의 기본 블록 스타일이라 **사
 ### C1. 테스트가 프로덕션 DDL을 검증하지 않는다
 DB 테스트는 `schema.sql`을 읽는데 프로덕션은 `entities/note/api/sqlite-note-repo.ts`의 `NOTE_SCHEMA_SQL`을 실행한다(B1). **오라클과 실물이 다른 파일이다.**
 
-### C2. 이름과 검증 내용이 다른 테스트
-`apps/ch-life/src/entities/note/api/__tests__/note-repo-search.test.ts`의 `"최신 updated_at 우선"`은 노트를 만들기만 하고 수정하지 않으므로 실제로는 **`created_at` 정렬을 검증한다.** 이름을 믿고 "updated_at 정렬이 보장된다"고 읽으면 틀린다.
+### C2. 이름과 검증 내용이 다른 테스트 — 해소(2026-12-22)
+`apps/ch-life/src/entities/note/api/__tests__/note-repo-search.test.ts`의 `"최신 updated_at 우선"`은 노트를 만들기만 해 작성일과 수정일을 구별할 수 없었다. 두 날짜의 순서가 다른 205건으로 기본 정렬, 수정일 전환, 설교자 필터와 200건 상한을 함께 검증한다.
 
 ### C3. UI 계층에 자동 증거가 없다
 RN 컴포넌트 테스트 라이브러리가 설치되어 있지 않다. 에디터 상호작용(포커스 이동, backspace 병합, 힌트 칩, 시트 애니메이션, 반응형 분기)은 전부 수동 확인이다. 이 위키의 UI 규칙이 `SHOULD`인 이유다.
@@ -295,7 +299,7 @@ RN 컴포넌트 테스트 라이브러리가 설치되어 있지 않다. 에디�
 `docs/legal/privacy-policy.md` 8장이 약속한 "앱 내에서 노트를 직접 수정·**삭제**"는 **1.0.1에서 실제로 구현됐다** — 목록 스와이프·에디터·태블릿 세 경로 + 되돌리기(`01a0125`, `640a62c`, `196de89`). [`RULE-NOTE-007`](rules/note-persistence.md)이 정반대로 뒤집혔다. 공개 문서 쪽은 손댈 것이 없다.
 
 ### D2. ~~검색창이 되지 않는 검색을 안내한다~~ (2026-10-09 해소, #94·#96·#108)
-~~placeholder: `검색 — 제목, 본문, 인용`. 본문 검색은 동작하지 않는다~~([`RULE-SEARCH-001`](rules/search.md)). **해소** — 폰 `NotesPage` placeholder를 `검색 — 제목, 인용`으로 고쳐 태블릿 사이드바와 맞췄다. 본문 검색 자체는 여전히 없다. 태블릿 성경 패널 안내도 절 번호가 필수인 `lookupVerses`에 맞춰 `책 장:절 (예: 창 1:1-5)`로 고쳤다.
+~~placeholder: `검색 — 제목, 본문, 인용`. 본문 검색은 동작하지 않는다~~([`RULE-SEARCH-001`](rules/search.md)). **해소** — 폰 `NotesPage` placeholder를 `검색 — 제목, 인용`으로 고쳐 태블릿 사이드바와 맞췄다. 2026-12-22에 본문 검색이 실제로 들어가면서(#86) 두 화면 모두 `검색 — 제목, 본문, 인용`이 됐다. 태블릿 성경 패널 안내도 절 번호가 필수인 `lookupVerses`에 맞춰 `책 장:절 (예: 창 1:1-5)`로 고쳤다.
 
 ### D3. 플랫폼 표기가 문서마다 다르다
 `README.md`와 `CLAUDE.md`는 "웹 + 모바일"이라 하고, `DESIGN.md`·v1 spec은 "웹은 V1/V2 범위 밖"이라 한다. `package.json`에 `web` 스크립트가 있고 `app.config.ts`에 웹 favicon 설정이 있다.
@@ -318,7 +322,7 @@ RN 컴포넌트 테스트 라이브러리가 설치되어 있지 않다. 에디�
 |---|---|---|
 | E1 | 성경 데이터를 개역한글에서 Open Bible(CC BY-SA)로 바꾼 이유는? Week 0 라이선스 검증에서 무엇이 나왔나? | [`ADR-0009`](decisions/ADR-0009-bible-source.md) |
 | E2 | 목록 정렬을 `updated_at`에서 `created_at`으로 바꾼 이유는? | [`ADR-0008`](decisions/ADR-0008-created-at-ordering.md) |
-| E3 | 본문 FTS 색인을 비운 것은 의도적 보류인가, 빠뜨린 배선인가? | [`ADR-0007`](decisions/ADR-0007-fts-scope.md) |
+| ~~E3~~ | ~~본문 FTS 색인을 비운 것은 의도적 보류인가, 빠뜨린 배선인가?~~ **더 묻지 않는다(2026-12-22)** — #86에서 본문을 색인하기로 했다. 당시 이유는 끝내 기록되지 않았다. | [`ADR-0007`](decisions/ADR-0007-fts-scope.md), [`ADR-0030`](decisions/ADR-0030-note-body-index.md) |
 | E4 | 설정 저장을 MMKV에서 파일로 바꾼 이유는? 네이티브 의존성 회피가 맞나? | [`ADR-0004`](decisions/ADR-0004-settings-file.md) |
 | E5 | 자동완성 삽입 후 원본 참조 텍스트를 지우기로 한 이유는? (계획은 유지였다) | A4 |
 | ~~E6~~ | ~~노트 삭제 기능을 넣지 않은 것은 의도인가?~~ **해소** — 1.0.1에 삭제+되돌리기가 들어갔다. | D1, [`RULE-NOTE-007`](rules/note-persistence.md) |
@@ -338,7 +342,7 @@ RN 컴포넌트 테스트 라이브러리가 설치되어 있지 않다. 에디�
 | E20 | **`fontFamily` 축을 살릴 것인가, 걷어낼 것인가?** 지금은 RN 제약으로 원천 무효다(B24). 살리려면 폰트 파일 번들링 + `expo-font` 로딩 + 단일 폰트명 반환이 모두 필요하고, 걷어내려면 설정 스키마에서 필드를 빼는 대신 [`RULE-SET-002`](rules/settings-theme.md)의 관대한 파싱을 지켜야 한다. | B24, [`CONTRACT-SETTINGS-FILE`](contracts/CONTRACT-SETTINGS-FILE.md) |
 | E18 | **되돌릴 수 없는 변경은 어느 경로로 내보내는가?** 컬럼 삭제·개명, 새 `BlockNode` 타입은 OTA 롤백으로 구제되지 않는다(B20). ⑴ 폴백을 먼저 한 번들 내보내고 다음 번들에서 쓰기, ⑵ 스토어 빌드로만 내보내기 — 어느 쪽을 기본으로 삼을 것인가? | [`RULE-OTA-008`](rules/release.md), [`RULE-OTA-009`](rules/release.md) |
 | E22 | **글자 크기(`fontScale`)는 어디까지 적용되어야 하나?** 아이콘 글리프·요일 머리글·보조 라벨을 확대 대상으로 볼지 정한 적이 없었다. **제안(2026-09-20, 확인필요)** — [`ADR-0025`](decisions/ADR-0025-tailwind-uniwind-tokens.md) 전면 적용에서 이렇게 갈랐다: 읽는 텍스트는 전부 `text-*` 토큰(확대됨), 텍스트로 그린 **아이콘 글리프만** `text-[Npx]` 고정(`primitives.js` `icon/glyph/*`와 같은 구분). 요일 머리글·보조 라벨·칩 텍스트는 확대 대상에 넣었다. 이 경계가 맞으면 `RULE-UI`로 박고, 아니면 어느 쪽을 빼야 하는지 정해야 한다. | B27, [`RULE-SET-001`](rules/settings-theme.md) |
-| E23 | **Play 트랙을 `internal`에서 `alpha`로 올린 이유는?** `eas.json`의 `submit.production.android.track`이 바뀌었는데 기록이 없다. iOS 자동제출(ASC API 키)을 붙이면서 함께 정한 것인가, 아니면 별개의 판단인가? | [`CONTRACT-RELEASE`](contracts/CONTRACT-RELEASE.md), `docs/store/android-auto-submit.md` |
+| ~~E23~~ | ~~**Play 트랙을 `internal`에서 `alpha`로 올린 이유는?** `eas.json`의 `submit.production.android.track`이 바뀌었는데 기록이 없다. iOS 자동제출(ASC API 키)을 붙이면서 함께 정한 것인가, 아니면 별개의 판단인가?~~ **답 나옴(2026-10-05)** — 사용자 결정으로 트랙을 `production`으로 바꿨다. 1.0.4(alpha로 업로드됨) 다음 릴리스부터 콘솔 승격 없이 바로 공개 트랙에 올린다. alpha를 둔 이유는 끝내 기록되지 않았다. | [`CONTRACT-RELEASE`](contracts/CONTRACT-RELEASE.md), `docs/store/android-auto-submit.md` |
 | E24 | **preview OTA까지 수동으로 둔 이유, `dev` 직접 푸시를 허용한 이유는?** 2026-09-27에 결정만 기록됐다. 수동 preview는 "아무 가지에서나 쏠 수 있다"는 뜻이기도 하다. 이것이 의도라면 그대로 두고, `dev`로 제한할 생각이면 워크플로 가드를 더해야 한다. | [`ADR-0028`](decisions/ADR-0028-dev-branch.md) |
 | E26 | **외장 키보드에서 제목 칸 Tab이 날짜 칸을 건너뛰는 원인은?** (#131) 코드만으로는 못 가렸다 — Tab은 OS의 포커스 이동이고 RN 코어가 Tab·방향키·Esc를 JS로 넘기지 않으며, 로컬 시뮬레이터 빌드에는 Firebase 설정 파일이 필요해 재현하지 못했다. 가설: ⑴ iOS에서 Tab이 `onSubmitEditing`(→ `focusNext`)까지 일으켜 한 칸을 더 간다, ⑵ Android 포커스 탐색이 날짜 칸을 거른다. 어느 기기에서 본 증상인지, 달력 버튼 정지점을 넣은 뒤에도 같은지 실기기 확인이 필요하다. 계속되면 iOS `GCKeyboard`/Android `Window.Callback`으로 Tab·방향키·Esc를 JS에 넘기는 네이티브 확장(`modules/hardware-keyboard`)이 다음 수다. | [`RULE-EDIT-011`](rules/editor-insert.md), [`RULE-UI-008`](rules/layout-a11y.md) |
 

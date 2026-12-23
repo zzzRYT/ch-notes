@@ -1,5 +1,5 @@
 import '../global.css';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,6 +12,13 @@ import {
   runNoteMigrations,
 } from '@/entities/note';
 import { StoreUpdateDialog } from '@/features/app-update/notice';
+import { useNoteDeleteStore } from '@/features/note/delete';
+import {
+  RecordingFrame,
+  recoverAndSweepRecordings,
+  stopRecording,
+  useRecorderStore,
+} from '@/features/note/record';
 import {
   useSettingsPersistence,
   useSettingsStore,
@@ -28,6 +35,13 @@ import { ActionBannerHost, ThemeProvider, useTheme } from '@/shared/ui';
 const noteRepo = makeSqliteNoteRepo(
   openSqliteDatabase('ch-life.db', [runNoteMigrations]),
 );
+
+// 지운 노트를 녹음 중이었으면 그 자리에서 저장한다 — "실행 취소"하면 녹음도 그대로 있다.
+useNoteDeleteStore.subscribe(({ deletedNote }) => {
+  if (deletedNote && useRecorderStore.getState().session?.noteId === deletedNote.id) {
+    void stopRecording();
+  }
+});
 
 function ThemedStack() {
   const { colors } = useTheme();
@@ -66,6 +80,10 @@ function RootLayout() {
   useSettingsPersistence();
   useHardwareKeyboardDismiss();
   useScreenTracking();
+  // 중단된 녹음 거두기 + 지워진 노트의 녹음 정리(RULE-AUDIO-004).
+  useEffect(() => {
+    void recoverAndSweepRecordings(async (id) => (await noteRepo.findById(id)) !== null);
+  }, []);
   const settings = useSettingsStore((s) => s.settings);
 
   return (
@@ -74,7 +92,9 @@ function RootLayout() {
         <ThemeProvider settings={settings}>
           <NoteRepoProvider value={noteRepo}>
             <View style={{ flex: 1 }}>
-              <ThemedStack />
+              <RecordingFrame>
+                <ThemedStack />
+              </RecordingFrame>
               <ActionBannerHost />
               <StoreUpdateNotice />
             </View>

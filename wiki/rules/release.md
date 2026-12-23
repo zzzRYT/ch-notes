@@ -214,7 +214,7 @@ source:
 
 [`ADR-0005`](../decisions/ADR-0005-idempotent-migration.md)의 버전 없는 멱등 마이그레이션이 **OTA에서 뜻밖의 값을 한다.** [`RULE-OTA-004`](#rule-ota-004--기기는-중간-번들을-전부-건너뛴다)로 기기가 번들을 건너뛰어도, 스키마는 "몇 번째 마이그레이션까지 돌았나"가 아니라 "지금 테이블에 무엇이 있나"로 결정되므로 결과가 같다. 버전 테이블을 쓰는 설계였다면 건너뛴 기기마다 다른 상태가 됐다.
 
-이 성질을 유지하는 것이 규칙이다. **`ADDED_NOTE_COLUMNS`에 순서 의존이나 데이터 백필을 넣으면 깨진다.**
+이 성질을 유지하는 것이 규칙이다. **`ADDED_NOTE_COLUMNS`에 순서 의존이나 데이터 백필을 넣으면 깨진다.** 본문 재색인(`reindexNoteBodies`)은 백필이지만 "몇 번째 번들인가"가 아니라 `body_text`가 비었는지만 보므로 이 성질을 지킨다([`RULE-SEARCH-008`](search.md)).
 
 ### RULE-OTA-008 · OTA 번들은 스키마를 파괴적으로 바꾸지 않는다
 
@@ -226,7 +226,7 @@ statement: OTA로 내보내는 번들은 기존 컬럼을 삭제·개명·타입
 implemented_by:
   - apps/ch-life/src/entities/note/api/migrate.ts
 verified_by:
-  - manual: 마이그레이션 목록이 ALTER TABLE ... ADD COLUMN 뿐인지 발행 전 확인
+  - manual: notes 테이블에 대한 마이그레이션이 ALTER TABLE ... ADD COLUMN 뿐인지 발행 전 확인
 waiver: "하지 않았음"을 자동으로 증명할 수 없다. 발행 전 사람이 diff를 본다.
 confidence: 코드추론
 source:

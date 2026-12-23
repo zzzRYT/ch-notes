@@ -55,3 +55,36 @@ jobs:
       - name: Expo doctor
         run: pnpm dlx expo-doctor@latest
         continue-on-error: true
+
+  editor-core:
+    name: Editor core build & test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: packages/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm -F @ch-life/editor-core build
+
+      - name: Typecheck
+        run: pnpm -F @ch-life/editor-core typecheck
+
+      - name: Test
+        run: pnpm -F @ch-life/editor-core test

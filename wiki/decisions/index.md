@@ -28,10 +28,13 @@
 | [ADR-0015](ADR-0015-no-keyboard-shortcuts.md) | 외장 키보드 단축키를 범위에서 뺀다 | ⌘S 같은 단축키를 넣으려 할 때 | 기록됨 |
 | [ADR-0002](ADR-0002-space-trigger.md) | 인용 확정 키는 Tab이 아니라 space | 자동완성 트리거, Esc 취소 재도입 | 기록됨 (이유 미기록) |
 | [ADR-0003](ADR-0003-sqlite-markdown-hybrid.md) | 안은 SQLite, 밖은 노트별 마크다운 | 저장 계층과 공유 포맷 중 한쪽만 볼 때 | 기록됨 |
-| [ADR-0007](ADR-0007-fts-scope.md) | 검색 색인은 제목과 인용까지만 | 본문 검색을 구현하려 할 때 | **확인필요** |
+| [ADR-0007](ADR-0007-fts-scope.md) | ~~검색 색인은 제목과 인용까지만~~ (ADR-0030이 대체) | 본문 색인이 비어 있던 이유를 찾을 때 | **확인필요** |
+| [ADR-0030](ADR-0030-note-body-index.md) | 본문도 색인하고, 빈 `body_text`를 "아직 색인 안 됨"으로 읽는다 | 검색 범위·FTS 트리거·재색인을 바꿀 때 | 기록됨 |
 | [ADR-0005](ADR-0005-idempotent-migration.md) | 버전 없는 멱등 마이그레이션 | `notes`에 컬럼을 추가할 때 | 기록됨 (이유 미기록) |
 | [ADR-0006](ADR-0006-duplicated-schema.md) | 스키마 DDL 이중 기록을 감수한다 | `schema.sql` / `NOTE_SCHEMA_SQL` 중 하나만 고치려 할 때 | **확인필요** |
-| [ADR-0008](ADR-0008-created-at-ordering.md) | 정렬 기준은 `updated_at`이 아니라 `created_at` | 목록·그룹핑·검색 정렬을 바꿀 때 | **확인필요** |
+| [ADR-0008](ADR-0008-created-at-ordering.md) | 작성일 정렬로 전환 (ADR-0031이 대체) | 작성일 기본값의 배경을 찾을 때 | **확인필요** |
+| [ADR-0031](ADR-0031-note-list-options.md) | 작성일·수정일 정렬과 설교자 필터 | 목록·그룹핑·검색 정렬을 바꿀 때 | 기록됨 |
+| [ADR-0032](ADR-0032-sermon-recording.md) | 설교 녹음은 파일 시스템에만 두고, ADTS로 받아 m4a로 담는다 | 녹음 형식·저장 위치·문단 연결을 바꿀 때 | 기록됨 |
 | [ADR-0004](ADR-0004-settings-file.md) | 설정은 MMKV가 아니라 `settings.json` | 설정 저장 방식·파싱 엄격도 | **확인필요** |
 | [ADR-0009](ADR-0009-bible-source.md) | 성경 본문은 Open Bible 한국어판 (CC BY-SA 4.0) | 성경 데이터·라이선스 화면·`(KRV)` 표식 | **확인필요** |
 | [ADR-0010](ADR-0010-variation-theming.md) | 라이트/다크가 아니라 4가지 변형 | 팔레트, OS 다크모드 추종 | 기록됨 |
@@ -64,7 +67,7 @@
 [ADR-0012](ADR-0012-local-only.md) → [ADR-0029](ADR-0029-firebase-analytics.md) → [ADR-0015](ADR-0015-no-keyboard-shortcuts.md) → [ADR-0001](ADR-0001-native-block-editor.md) → [ADR-0002](ADR-0002-space-trigger.md).
 로컬 전용이 전체의 틀이고, 단축키 제외와 네이티브 에디터 채택이 함께 space 확정을 낳았다.
 
-그다음 저장 축: [ADR-0003](ADR-0003-sqlite-markdown-hybrid.md) → [ADR-0007](ADR-0007-fts-scope.md) → [ADR-0005](ADR-0005-idempotent-migration.md) → [ADR-0006](ADR-0006-duplicated-schema.md) → [ADR-0008](ADR-0008-created-at-ordering.md) → [ADR-0004](ADR-0004-settings-file.md).
+그다음 저장 축: [ADR-0003](ADR-0003-sqlite-markdown-hybrid.md) → [ADR-0007](ADR-0007-fts-scope.md) → [ADR-0030](ADR-0030-note-body-index.md) → [ADR-0005](ADR-0005-idempotent-migration.md) → [ADR-0006](ADR-0006-duplicated-schema.md) → [ADR-0008](ADR-0008-created-at-ordering.md) → [ADR-0004](ADR-0004-settings-file.md).
 데이터 축: [ADR-0009](ADR-0009-bible-source.md). UI 축: [ADR-0010](ADR-0010-variation-theming.md) → [ADR-0011](ADR-0011-bible-entrypoints.md).
 프로세스 축: [ADR-0013](ADR-0013-release-path.md) → [ADR-0016](ADR-0016-cold-launch-apply.md) → [ADR-0014](ADR-0014-worktree-workflow.md) → [ADR-0017](ADR-0017-commit-convention.md) → [ADR-0018](ADR-0018-pr-gate.md) → [ADR-0019](ADR-0019-issue-tracking.md) → [ADR-0020](ADR-0020-branch-strategy.md) → [ADR-0021](ADR-0021-release-strategy.md) → [ADR-0022](ADR-0022-store-update-notice.md) → [ADR-0028](ADR-0028-dev-branch.md).
 디자인 시스템 축: [ADR-0010](ADR-0010-variation-theming.md) → [ADR-0023](ADR-0023-figma-design-system-structure.md) → [ADR-0025](ADR-0025-tailwind-uniwind-tokens.md). 변형 4종이 색을 정하고, 그 색이 Figma 변수가 되고, 같은 이름의 className으로 쓴다.

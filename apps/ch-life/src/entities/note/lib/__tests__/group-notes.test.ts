@@ -16,7 +16,7 @@ const base: Note = {
   sermonDate: null,
   preacher: null,
   location: null,
-  scripture: null,
+  scripture: null, notebook: null, tags: [],
 };
 
 function noteOn(iso: string, overrides: Partial<Note> = {}): Note {
@@ -55,6 +55,13 @@ describe("groupNotesByDay", () => {
     };
     const groups = groupNotesByDay([n]);
     expect(groups[0]!.key).toBe("2026-05-17");
+  });
+
+  it("수정일을 고르면 날짜와 그룹 안 순서 모두 수정 시각을 따른다", () => {
+    const a = noteOn("2026-05-10T10:00:00+09:00", { updatedAt: Date.parse("2026-05-18T11:00:00+09:00") });
+    const b = noteOn("2026-05-17T10:00:00+09:00", { updatedAt: Date.parse("2026-05-18T09:00:00+09:00") });
+    const groups = groupNotesByDay([b, a], "updatedAt");
+    expect(groups).toEqual([{ key: "2026-05-18", date: "5월 18일", dow: "월요일", notes: [a, b] }]);
   });
 
   it("date/dow 포맷", () => {

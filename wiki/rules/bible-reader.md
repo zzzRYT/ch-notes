@@ -91,6 +91,7 @@ implemented_by:
   - apps/ch-life/src/widgets/scripture-browser/ui/VerseList.tsx (InsertMode)
   - apps/ch-life/src/pages/notes/ui/BiblePanel.tsx
 verified_by:
+  - test: apps/ch-life/src/widgets/scripture-browser/ui/__tests__/BibleReader.test.tsx
   - manual: 홈 → 성경에는 ＋ 없음 / 에디터 → 성경 모달에는 ＋ 있음
 confidence: 기록됨
 source:
@@ -130,11 +131,12 @@ statement: 절 옆 ＋로 넣는 인용의 참조 문자열은 "{정식한국어
 implemented_by:
   - apps/ch-life/src/widgets/scripture-browser/ui/VerseList.tsx
 verified_by:
+  - test: apps/ch-life/src/widgets/scripture-browser/ui/__tests__/BibleReader.test.tsx#＋는 한 절만 삽입
   - manual: 성경 리더에서 ＋로 한 절을 넣고 저장된 인용 참조 문자열을 확인
 confidence: 코드추론
 ```
 
-⚠️ **자동 증거가 없다.** 전에는 `format-ref.test.ts`를 증거로 달아 두었으나, `VerseList.tsx`는 `formatRef`를 **import하지 않고** `${nameKo} ${chapter}:${item.num}`으로 직접 문자열을 만든다. 그 테스트는 이 코드를 한 줄도 지나지 않는다. 이름만 그럴듯한 증거였으므로 떼고 `SHOULD`로 낮췄다 → [`drift.md` C7](../drift.md).
+리더 테스트가 ＋를 눌러 삽입 콜백에 전달되는 표기를 검증한다.
 
 이 경로로 만든 참조는 본문 자동완성이 만든 참조와 표기가 다르며, 그 차이가 검색 결과에 그대로 드러난다([`RULE-SEARCH-005`](search.md)).
 
@@ -157,4 +159,36 @@ source:
   - docs/plans/2026-05-17-ch-life-v1-spec.md 4.3
 ```
 
-토스트로 "추가됨"을 알리는 계획(v1 spec 4.3)은 구현되지 않았다. 삽입 피드백은 **노트 본문이 실제로 늘어나는 것** 뿐이며, 모달이 노트를 가리고 있는 폰에서는 담긴 것이 보이지 않는다.
+삽입 성공·실패는 `useNoteDraft().insertRef`가 3초 배너로 알린다. 폰 모달 안에서는 `ActionBannerHost`가 같은 피드백을 표시한다.
+
+## RULE-BIBLE-008 · 절에서 본문 인용 노트 열기
+
+```yaml
+id: RULE-BIBLE-008
+policy: POL-SCRIPTURE-002
+requirement: MUST
+statement: 홈 성경·에디터 성경·태블릿 성경에서 절 본문을 누르면 선택한 절과 인용 노트 수·목록을 표시하고, 0건도 명시한다. 모든 로컬 노트의 본문 quote.verses 중 책 코드·장·절이 모두 일치하는 노트만 한 번씩 센다. 목록에서 기존 노트를 열고 같은 절로 돌아올 수 있다.
+implemented_by:
+  - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (listCitingNotes)
+  - apps/ch-life/src/widgets/scripture-browser/ui/VerseList.tsx
+  - apps/ch-life/src/widgets/scripture-browser/ui/BibleReader.tsx
+  - apps/ch-life/src/widgets/scripture-browser/ui/VerseNotes.tsx
+  - apps/ch-life/src/pages/bible-reader/ui/BibleReaderPage.tsx
+  - apps/ch-life/src/pages/note-editor/ui/NoteEditorPage.tsx
+  - apps/ch-life/src/pages/notes/ui/TabletWorkspace.tsx
+  - apps/ch-life/src/widgets/note-editor/model/save-live.ts (saveBeforeSwitch)
+verified_by:
+  - test: apps/ch-life/src/entities/note/api/__tests__/note-repo.test.ts#note-repo listCitingNotes
+  - test: apps/ch-life/src/widgets/scripture-browser/ui/__tests__/BibleReader.test.tsx
+  - test: apps/ch-life/src/pages/bible-reader/ui/__tests__/BibleReaderPage.test.tsx
+  - test: apps/ch-life/src/pages/note-editor/ui/__tests__/verse-note-links.test.tsx
+  - manual: 폰·태블릿에서 실제 WebView 마지막 입력, 노트 이동·복귀, 접근성 읽기 순서 및 테마 확인
+confidence: 기록됨
+source:
+  - https://github.com/zzzRYT/ch-notes/issues/88
+```
+
+- [CONTRACT-DOMAIN-NOTE](../contracts/CONTRACT-DOMAIN-NOTE.md)의 인용 스냅샷을 쓴다. 범위 안 각 절을 연결하며 대표 본문(생명양식), 자유 텍스트, `quote.ref`와 `citedRefs`의 표기는 무관하다. 최근 200건과 독립적으로 조회하며 별도 연결 데이터나 새 노트·카드를 만들지 않는다.
+- 절 본문과 ＋는 다른 버튼이다. 홈에는 ＋가 없다. 목록에서 뒤로 가면 해당 장의 절 목록이 열린다. 조회 오류는 0건과 구분해 다시 시도할 수 있다.
+- 폰은 노트 화면을 스택에 열고 복귀 시 선택한 절을 다시 조회한다. 태블릿은 성경 패널을 유지하고 가운데 편집기에서 해당 id를 연다. 현재 노트라면 다시 불러오지 않는다. 저장·삭제·복원·가져오기 후 열린 목록도 다시 조회한다.
+- 다른 노트로 바꾸기 전에는 [RULE-EDIT-018](editor-insert.md)의 자동저장 경로로 WebView 본문까지 저장한다. 이 전환에서는 본문을 읽지 못해도 이동을 중단한다. 실패하면 목록에서 오류를 알리고 재시도할 수 있다.

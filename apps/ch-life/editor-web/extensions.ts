@@ -150,7 +150,8 @@ export const SlashMenu = Extension.create({
 });
 
 // iPadOS WKWebView는 하드웨어 Cmd+B/I/U를 UIKit 서식 명령으로 가로채 keydown을 주지 않고
-// `beforeinput`(formatBold 등)만 보낸다. 그걸 TipTap 명령으로 옮긴다.
+// `beforeinput`(formatBold 등)만 보낸다. 그걸 TipTap 명령으로 옮긴다. 그 밖의 서식 명령
+// (formatStrikeThrough·formatIndent 등)은 저장되지 않으므로 막기만 한다(RULE-EDIT-019).
 const FORMAT_INPUT: Record<string, (e: Editor) => boolean> = {
   formatBold: (e) => e.commands.toggleBold(),
   formatItalic: (e) => e.commands.toggleItalic(),
@@ -166,10 +167,10 @@ export const HardwareFormatKeys = Extension.create({
         props: {
           handleDOMEvents: {
             beforeinput(_view, event) {
-              const run = FORMAT_INPUT[(event as InputEvent).inputType];
-              if (!run) return false;
+              const { inputType } = event as InputEvent;
+              if (!inputType?.startsWith("format")) return false;
               event.preventDefault();
-              run(editor);
+              FORMAT_INPUT[inputType]?.(editor);
               return true;
             },
           },

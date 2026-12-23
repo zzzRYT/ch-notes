@@ -136,6 +136,12 @@
       .ProseMirror u {
         text-decoration: underline;
       }
+      /* 형광펜 — 반투명 노랑 하나가 밝은 테마와 다크에 모두 통한다. 글자는 흐린 색
+         (인용문) 안에서도 본문 색으로 올려 대비를 지킨다. */
+      .ProseMirror mark {
+        background: rgba(255, 214, 0, 0.4);
+        color: var(--rt-ink);
+      }
 
       /* Task list (checkbox) */
       .ProseMirror ul[data-type="taskList"] {
@@ -217,6 +223,22 @@
       }
       .verse-quote__error {
         color: #c0392b;
+      }
+
+      /* 녹음 다시 듣기 버튼 — 어르신이 누르기 쉽게 44px 이상 */
+      .audio-mark {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin: 0.35em 0 0;
+        padding: 0 16px;
+        border: 1px solid var(--rt-rule);
+        border-radius: 22px;
+        background: var(--rt-accent-soft);
+        color: var(--rt-accent);
+        font-family: var(--rt-font);
+        font-size: max(15px, 0.9em);
+        font-weight: 700;
       }
 
       /* "/" 메뉴 */

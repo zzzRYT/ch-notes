@@ -7,7 +7,7 @@ import { resolveImportConflict, type ConflictPolicy } from './import-decision';
 export type { ConflictPolicy, ConflictResult } from './import-decision';
 export { resolveImportConflict } from './import-decision';
 
-export type ImportSummary = { imported: number; skipped: number };
+export type ImportSummary = { imported: number; skipped: number; overwrittenId?: string };
 
 export async function pickAndImport(
   repo: NoteRepo,
@@ -44,6 +44,8 @@ export async function pickAndImport(
       preacher: note.preacher,
       location: note.location,
       scripture: note.scripture,
+      notebook: note.notebook,
+      tags: note.tags,
     });
     return { imported: 1, skipped: 0 };
   }
@@ -56,8 +58,11 @@ export async function pickAndImport(
       preacher: note.preacher,
       location: note.location,
       scripture: note.scripture,
+      // 분류가 없는 파일(옛 내보내기 포함)은 지금 분류를 지우지 않는다.
+      notebook: note.notebook ?? undefined,
+      tags: note.tags.length ? note.tags : undefined,
     });
-    return { imported: 1, skipped: 0 };
+    return { imported: 1, skipped: 0, overwrittenId: note.id };
   }
   return { imported: 0, skipped: 1 };
 }

@@ -1,17 +1,15 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Download, Settings } from "lucide-react-native";
-import {
-  groupNotesByDay,
-  formatTime,
-  noteTitleOrFallback,
-  type Note,
-} from "@/entities/note";
+import { formatTime, noteTitleOrFallback } from "@/entities/note";
 import { formatRef } from "@/entities/scripture";
+import type { useNoteSearch } from "@/features/note/search";
 import { SwipeToDelete, useTheme } from "@/shared/ui";
+import { NoteListOptions } from "./NoteListOptions";
 
 type Props = {
-  notes: readonly Note[];
+  list: ReturnType<typeof useNoteSearch>;
+  revision: unknown;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
@@ -22,7 +20,8 @@ type Props = {
 };
 
 export function NoteListSidebar({
-  notes,
+  list,
+  revision,
   selectedId,
   onSelect,
   onDelete,
@@ -33,21 +32,8 @@ export function NoteListSidebar({
 }: Props) {
   // lucide 아이콘 색만 prop으로.
   const { colors } = useTheme();
-  const [query, setQuery] = useState("");
+  const { query, setQuery, groups, sortBy, options, setOptions, isFiltered } = list;
   const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return notes;
-    return notes.filter((n) => {
-      const title = noteTitleOrFallback(n).toLowerCase();
-      if (title.includes(q)) return true;
-      if (n.citedRefs.some((r) => r.toLowerCase().includes(q))) return true;
-      return false;
-    });
-  }, [notes, query]);
-
-  const groups = useMemo(() => groupNotesByDay(filtered), [filtered]);
 
   return (
     <View className="flex-1 border-r-hairline bg-paper border-rule">
@@ -100,12 +86,15 @@ export function NoteListSidebar({
           className="flex-1 py-1.5 text-ink text-label"
           value={query}
           onChangeText={setQuery}
-          placeholder="제목·인용 참조 검색"
+          placeholder="검색 — 제목, 본문, 인용"
           placeholderTextColorClassName="text-ink-3"
           autoCorrect={false}
           autoCapitalize="none"
           accessibilityLabel="노트 검색"
         />
+      </View>
+      <View className="mx-3">
+        <NoteListOptions options={options} onChange={setOptions} revision={revision} />
       </View>
       <ScrollView
         className="flex-1"
@@ -142,7 +131,10 @@ export function NoteListSidebar({
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                    accessibilityLabel={title}
+                    accessibilityValue={{ text: formatTime(n[sortBy]) }}
+                    accessibilityLabel={
+                      n.excerpt ? `${title}, ${n.excerpt}` : title
+                    }
                     accessibilityActions={[
                       { name: "delete", label: `${title} 노트 삭제` },
                     ]}
@@ -163,7 +155,7 @@ export function NoteListSidebar({
                     </Text>
                     <View className="flex-row items-center gap-1.5">
                       <Text className="font-medium text-ink-3 text-caption">
-                        {formatTime(n.createdAt)}
+                        {formatTime(n[sortBy])}
                       </Text>
                       {n.citedRefs[0] && (
                         <>
@@ -174,6 +166,14 @@ export function NoteListSidebar({
                         </>
                       )}
                     </View>
+                    {n.excerpt && (
+                      <Text
+                        className="text-ink-2 text-caption"
+                        numberOfLines={2}
+                      >
+                        {n.excerpt}
+                      </Text>
+                    )}
                   </Pressable>
                 </SwipeToDelete>
               );
@@ -182,7 +182,7 @@ export function NoteListSidebar({
         ))}
         {groups.length === 0 && (
           <Text className="text-label text-center pt-[30px] text-ink-3">
-            노트가 없습니다
+            {isFiltered ? "검색 결과 없음" : "노트가 없습니다"}
           </Text>
         )}
       </ScrollView>

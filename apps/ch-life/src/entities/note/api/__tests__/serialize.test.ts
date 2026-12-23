@@ -32,7 +32,7 @@ const sample: Note = {
   sermonDate: null,
   preacher: null,
   location: null,
-  scripture: null,
+  scripture: null, notebook: null, tags: [],
 };
 
 describe("noteToMarkdown", () => {

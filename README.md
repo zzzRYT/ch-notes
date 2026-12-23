@@ -142,7 +142,7 @@ git switch -c feat/작업명
 - repo `update` = **read-then-merge**: `null`은 필드 비움, `undefined`는 기존값 유지.
 - ⚠️ **스키마가 두 곳에 중복**: `entities/note/api/sqlite-note-repo.ts`의 `NOTE_SCHEMA_SQL` + 같은 폴더 `schema.sql` — 동시 수정 필수.
 - 마이그레이션은 **버전 추적 없는 멱등** — `migrate.ts`가 `PRAGMA table_info`로 누락 컬럼만 ALTER.
-- FTS 검색은 **title + cited_refs만** 대상 (본문 검색 미지원).
+- FTS 검색은 **title + 쓴 본문 + cited_refs** 대상, 단어 앞부분 일치 (성경 인용의 절 본문은 제외).
 - `isDark = variation === "dark"` (`themePreference` 아님).
 - **900px**가 phone/tablet 분기 (`PhoneNotesList` vs `TabletWorkspace`).
 
@@ -156,7 +156,7 @@ git switch -c feat/작업명
 
 - 버전은 네 자리로 읽는다 — `1.0.2+3`의 앞 세 자리는 스토어 빌드, `+3`은 그 버전에 낸 OTA 순번(`src/shared/config/version.ts`).
 - `production` 채널 OTA는 `release/<버전>` 가지에서 수동 실행으로만 나간다.
-- ⚠️ **자동 OTA는 현재 실패한다** — R2 자격증명이 잘못돼 있다(`wiki/drift.md` B19). 스토어의 1.0.1 설치본은 hot-updater가 없어 어떤 OTA도 받지 못한다.
+- R2 자격증명 오류(`wiki/drift.md` B19)는 2026-10-09에 해소됐다 — `release/1.0.3`·`1.0.4` production OTA 발행 성공. 스토어의 1.0.1 설치본은 hot-updater가 없어 어떤 OTA도 받지 못한다.
 
 절차와 이유는 [`wiki/git.md`](wiki/git.md) 5절. 그 밖에 `apps/ch-life/.claude/skills/eas-release`, [`docs/store/ota-deploy.md`](docs/store/ota-deploy.md), [`docs/store/android-auto-submit.md`](docs/store/android-auto-submit.md).
 

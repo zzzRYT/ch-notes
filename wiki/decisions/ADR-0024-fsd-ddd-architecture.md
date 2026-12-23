@@ -93,4 +93,4 @@ Settings Page는 화면과 임시 폼 상태만 소유한다. 설정 변경과 �
 | 경계 검사 | `eslint.config.js`의 `import/no-restricted-paths`(레이어 방향·같은 층 Slice) + `no-restricted-imports`(Deep import·2단계 이상 상대 경로) + `no-restricted-syntax`(`export *`). `__tests__/**`는 제외 | 새 의존성 없음 — expo 설정이 싣고 오는 `eslint-plugin-import`. 테스트는 Slice 공개 표면이 아니다 |
 | `shared`의 공개 인터페이스 | 세그먼트 단위 — `@/shared/ui`, `@/shared/lib`, `@/shared/config` | FSD의 shared는 Slice가 없다 |
 
-남은 것: `entities/*/ui`는 아직 없다(반복이 확인된 도메인 표현이 없다). `features/note/search`의 태블릿 사이드바 메모리 필터는 여전히 `pages/notes` 안에 있다([`drift.md`](../drift.md) B8).
+남은 것: `entities/*/ui`는 아직 없다(반복이 확인된 도메인 표현이 없다). ~~`features/note/search`의 태블릿 사이드바 메모리 필터는 여전히 `pages/notes` 안에 있다~~ — 2026-12-22 `useNoteSearch`로 합쳤다([`drift.md`](../drift.md) B8).

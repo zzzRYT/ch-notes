@@ -2,7 +2,8 @@
 
 ```yaml
 id: ADR-0008
-status: accepted
+status: superseded
+superseded_by: ADR-0031
 supersedes: docs/plans/2026-05-17-ch-life-v1-spec.md 2.2 (updatedAt DESC)
 statement: 노트 목록·그룹핑·검색 결과는 모두 created_at 기준으로 정렬한다. updated_at은 저장 시각 기록으로만 남는다.
 confidence: 확인필요
@@ -11,6 +12,8 @@ source:
   - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (listRecent / searchNotes)
   - apps/ch-life/src/entities/note/lib/group-notes.ts
 ```
+
+> [ADR-0031](ADR-0031-note-list-options.md)에서 작성일을 기본으로 유지하고 수정일 선택을 추가했다. 아래는 이전 결정이다.
 
 ## 맥락
 

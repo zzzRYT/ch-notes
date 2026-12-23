@@ -11,41 +11,45 @@ import { Animated, Pressable, ScrollView, Text, View } from 'react-native';
 import { KeyboardEvents, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  DEFAULT_TOOLBAR_ITEMS,
   PlaceholderBridge,
   RichText,
-  TenTapStartKit,
-  Toolbar,
   useEditorBridge,
 } from '@10play/tentap-editor';
 import { makeQuoteBlock, type BlockNode, type QuoteBlockNode } from '@/entities/note';
 import { BUNDLED_EDITION_ID, formatRef, lookupVerses } from '@/entities/scripture';
+import {
+  NoteAudioPanel,
+  recordingSupported,
+  useRecorderStore,
+  useRecordings,
+  type SeekRequest,
+} from '@/features/note/record';
 import { detectRefAtCursor, replaceQuoteRef } from '@/features/scripture/insert';
 import { useTheme } from '@/shared/ui';
+import { audioSeekHandlers } from '../lib/audio-bridge';
 import { editorHtml } from '../lib/generated/editor-html';
-import { DocSyncBridge, setDocListener, type Caret } from '../lib/doc-sync-bridge';
+import { docListeners, type Caret } from '../lib/doc-sync-bridge';
 import { createDocReadyTimeout } from '../lib/doc-ready-timeout';
+import { EDITOR_BRIDGES } from '../lib/editor-bridges';
 import { blocksToDoc, docToBlocks, type PMDoc } from '../lib/rich-doc';
 import {
-  setVerseEditHandler,
-  setVerseResolver,
-  VerseQuoteBridge,
+  verseEditHandlers,
+  verseResolvers,
   type VerseEdit,
 } from '../lib/verse-bridge';
 import { editorThemeCss } from '../lib/editor-theme';
 import { EditorSkeleton } from './EditorSkeleton';
+import { EditorToolbar } from './EditorToolbar';
 import { QuoteEditModal } from './QuoteEditModal';
 
 // 빈 노트의 안내 문구는 editor-web/index.html의 CSS에 있다. 여기서 넣지 않는다 — tentap이
 // 설정을 작은따옴표 JS 문자열 속 JSON으로 주입해 줄바꿈·따옴표가 JSON을 깨뜨리고 웹
 // 에디터가 뜨지 않았다. 빈 문자열로 영어 기본값("Write something...")만 끈다.
 const BRIDGES = [
-  ...TenTapStartKit,
+  ...EDITOR_BRIDGES,
   PlaceholderBridge.configureExtension({ placeholder: '' }),
-  VerseQuoteBridge,
-  DocSyncBridge,
 ];
-// tentap Toolbar 높이 — 키보드 위에 붙어 본문을 그만큼 더 가린다.
+// EditorToolbar 높이 — 키보드 위에 붙어 본문을 그만큼 더 가린다.
 const TOOLBAR_H = 44;
 // 타이핑 중인 캐럿 아래로 보이는 높이의 이만큼은 비워 둔다(맨 아래에 붙지 않게).
 const CARET_BOTTOM_ROOM = 0.4;
@@ -56,6 +60,8 @@ const BODY_MIN_H = 240;
 const DOC_READY_TIMEOUT_MS = 8000;
 
 type Props = {
+  /** 있으면 설교 녹음 조작과 문단의 다시 듣기 버튼을 붙인다. */
+  noteId?: string;
   body: BlockNode[];
   onChangeBody: (next: BlockNode[]) => void;
   header?: React.ReactNode;
@@ -77,7 +83,7 @@ const READ_BODY_TIMEOUT_MS = 1000;
 // 웹뷰는 문서 높이만큼 늘어나고(dynamicHeight) 머리(header)와 함께 바깥 ScrollView
 // 하나로 스크롤된다 — 머리가 화면 위에 고정되어 본문을 가리지 않는다.
 export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichNoteEditor(
-  { body, onChangeBody, header },
+  { noteId, body, onChangeBody, header },
   ref,
 ) {
   const theme = useTheme();
@@ -109,12 +115,12 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
     dynamicHeight: true,
     initialContent,
     bridgeExtensions: BRIDGES,
-    // 기본 toolbarBody가 flex:1이라 높이 없는 KeyboardStickyView 안에서 0으로 접힌다.
-    theme: { webview: { backgroundColor: colors.bg }, toolbar: { toolbarBody: { flex: 0 } } },
+    theme: { webview: { backgroundColor: colors.bg } },
   });
 
+  const { webviewRef } = editor;
   useEffect(() => {
-    setVerseResolver(({ before, pos, key }, bridge) => {
+    verseResolvers.set(webviewRef, ({ before, pos, key }, bridge) => {
       const hit = detectRefAtCursor(before, before.length);
       const verses = hit && lookupVerses(hit.ref);
       if (!hit || !verses) return;
@@ -128,8 +134,8 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
         label: formatRef(hit.ref),
       });
     });
-    return () => setVerseResolver(null);
-  }, []);
+    return () => { verseResolvers.delete(webviewRef); };
+  }, [webviewRef]);
 
   // 본문은 비동기로 로드되고, WebView는 준비되기 전의 setContent를 버린다.
   // 그래서 웹이 "준비됨"을 알릴 때 최신 본문을 넣고, 그 뒤의 바깥 변경만 밀어 넣는다.
@@ -201,7 +207,7 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
     });
     readyTimeoutRef.current = readyTimeout;
     readyTimeout.start();
-    setDocListener({
+    docListeners.set(webviewRef, {
       onReady: () => {
         readyTimeout.ready();
         readyRef.current = true;
@@ -223,9 +229,9 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
     });
     return () => {
       readyTimeout.dispose();
-      setDocListener(null);
+      docListeners.delete(webviewRef);
     };
-  }, [onChangeBody, push, fade, keepCaretVisible]);
+  }, [onChangeBody, push, fade, keepCaretVisible, webviewRef]);
 
   const retryWebView = useCallback(() => {
     readyRef.current = false;
@@ -246,6 +252,31 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
     if (readyRef.current && JSON.stringify(body) !== shownRef.current) push(body);
   }, [body, push]);
 
+  // 녹음 상태를 웹에 알린다 — 새로 쓴 문단에 시점을 남기고, 남은 녹음에만 버튼을 띄운다.
+  const recordings = useRecordings(noteId);
+  // 경과 시간은 구독하지 않는다 — 녹음 중에 에디터가 0.5초마다 다시 그려진다.
+  const recId = useRecorderStore((s) => (s.session?.noteId === noteId ? s.session?.recId : undefined));
+  const paused = useRecorderStore((s) => s.session?.paused);
+  useEffect(() => {
+    if (!ready || !recordingSupported) return;
+    // 경과 시간은 시작·일시정지·재개 때만 보낸다. 그 사이는 웹이 스스로 센다.
+    const s = recId ? useRecorderStore.getState().session : null;
+    editor.setAudioState({
+      recording: s ? { rec: s.recId, ms: s.elapsedMs, running: !s.paused } : null,
+      recs: recordings.map((r) => r.id),
+    });
+  }, [editor, ready, recordings, recId, paused]);
+
+  const [seek, setSeek] = useState<SeekRequest | null>(null);
+  useEffect(() => {
+    let n = 0;
+    audioSeekHandlers.set(webviewRef, (at) => {
+      editor.blur();
+      setSeek({ ...at, n: (n += 1) });
+    });
+    return () => { audioSeekHandlers.delete(webviewRef); };
+  }, [editor, webviewRef]);
+
   // 키보드가 가리는 만큼 본문 아래를 늘리고, 에디터에 캐럿이 있으면 그 위로 올린다.
   useEffect(() => {
     const set = (h: number) => {
@@ -265,12 +296,12 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
   // 인용 카드를 누르면 참조를 바꾸는 시트를 연다(RULE-EDIT-014).
   const [editing, setEditing] = useState<(VerseEdit & { quote: QuoteBlockNode }) | null>(null);
   useEffect(() => {
-    setVerseEditHandler((e) => {
+    verseEditHandlers.set(webviewRef, (e) => {
       editor.blur();
       setEditing({ ...e, quote: JSON.parse(e.block) as QuoteBlockNode });
     });
-    return () => setVerseEditHandler(null);
-  }, [editor]);
+    return () => { verseEditHandlers.delete(webviewRef); };
+  }, [editor, webviewRef]);
   const replaceQuote = useCallback(
     (ref: string) => {
       setEditing(null);
@@ -293,6 +324,9 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.bg }}>
+      {noteId && recordingSupported && (
+        <NoteAudioPanel key={noteId} noteId={noteId} recordings={recordings} seek={seek} />
+      )}
       <ScrollView
         ref={scrollRef}
         className="flex-1"
@@ -366,7 +400,7 @@ export const RichNoteEditor = forwardRef<NoteEditorHandle, Props>(function RichN
         />
       </ScrollView>
       <KeyboardStickyView offset={{ closed: -insets.bottom }}>
-        <Toolbar editor={editor} items={DEFAULT_TOOLBAR_ITEMS} />
+        <EditorToolbar editor={editor} />
       </KeyboardStickyView>
       <QuoteEditModal
         quote={editing?.quote ?? null}

@@ -16,12 +16,18 @@ export type CitationVerse = {
 // only need to strip the delimiters rather than understand a span model.
 export type InlineMark = "bold" | "italic" | "underline";
 
+/**
+ * 이 문단을 쓰기 시작한 때의 녹음 위치. 녹음 파일은 기기에만 있고 노트에는 이 표시만
+ * 남는다. 추가 필드라 옛 번들은 무시한다(RULE-AUDIO-003).
+ */
+export type AudioAt = { rec: string; ms: number };
+
 export type BlockNode =
-  | { type: "paragraph"; text: string }
-  | { type: "heading"; level: 1 | 2 | 3; text: string }
-  | { type: "bullet"; text: string }
-  | { type: "todo"; checked: boolean; text: string }
-  | { type: "blockquote"; text: string }
+  | { type: "paragraph"; text: string; at?: AudioAt }
+  | { type: "heading"; level: 1 | 2 | 3; text: string; at?: AudioAt }
+  | { type: "bullet"; text: string; at?: AudioAt }
+  | { type: "todo"; checked: boolean; text: string; at?: AudioAt }
+  | { type: "blockquote"; text: string; at?: AudioAt }
   | {
       type: "quote";
       ref: string;
@@ -53,4 +59,6 @@ export type Note = {
   preacher: string | null;
   location: string | null;
   scripture: string | null;
+  notebook: string | null;
+  tags: string[];
 };

@@ -38,13 +38,27 @@ source:
 
 ```yaml
 id: POL-NOTE-003
-statement: 노트는 날짜별로 묶여 최신순으로 보이고, 제목과 인용한 구절로 찾을 수 있어야 한다.
+statement: 폰과 태블릿에서 노트를 설교자별로 모아 보고, 작성일이나 수정일 최신순으로 읽고, 제목·쓴 본문·인용한 구절로 찾을 수 있어야 한다.
 confidence: 코드추론
 source:
   - apps/ch-life/src/entities/note/lib/group-notes.ts
   - apps/ch-life/src/entities/note/api/sqlite-note-repo.ts (searchNotes)
 ```
 
-목록은 작성일 기준으로 그룹핑되고 최신 날짜가 위에 온다. 검색은 **제목과 인용된 참조만** 대상으로 한다 — 본문 검색은 현재 동작하지 않으며, 이는 알려진 제약이다([`RULE-SEARCH-001`](../rules/search.md), [`ADR-0007`](../decisions/ADR-0007-fts-scope.md)).
+목록은 작성일 최신순으로 시작한다. 수정일 최신순으로 바꾸면 날짜 그룹과 표시 시각도 함께 바뀐다. 설교자 한 명을 고르면 그 사람의 노트에서 검색하고, ‘설교자 전체’를 고르면 검색어를 유지한 채 필터를 푼다. 검색은 **제목, 사용자가 쓴 본문, 인용된 참조**를 대상으로 하고 폰과 태블릿이 같다. 인용한 성경 절의 본문은 대상이 아니다([`RULE-SEARCH-001`](../rules/search.md), [`ADR-0030`](../decisions/ADR-0030-note-body-index.md)).
 
 하위 규칙: [`RULE-SEARCH-*`](../rules/search.md), [`RULE-NOTE-004`, `RULE-NOTE-008`](../rules/note-persistence.md)
+
+## POL-NOTE-004 · 노트를 노트북과 태그로 나눈다
+
+```yaml
+id: POL-NOTE-004
+statement: 노트는 노트북 하나에 넣거나 넣지 않을 수 있고 태그를 여러 개 붙일 수 있어야 하며, 목록에서 그 이름으로 걸러 볼 수 있어야 한다.
+confidence: 기록됨
+source:
+  - 2026-12-22 노트 태그·노트북 작업 지시
+```
+
+어르신이 쓰기 쉽도록 관리 화면은 두지 않는다. 노트에서 있는 이름을 고르거나 새로 적고, 목록 옵션에서 설교자처럼 골라 본다. 색·이모지·아이콘 꾸미기는 하지 않는다. 어느 노트에도 쓰이지 않는 이름은 선택지에서 사라진다.
+
+하위 규칙: [`RULE-NOTE-009`](../rules/note-persistence.md)

@@ -9,9 +9,11 @@ type Props = {
   citedRefs: ReadonlyArray<string>;
   onInsert: (ref: string) => void;
   onCollapse: () => void;
+  onOpenNote: (id: string) => Promise<void>;
+  notesRevision: number;
 };
 
-export function BiblePanel({ citedRefs, onInsert, onCollapse }: Props) {
+export function BiblePanel({ citedRefs, onInsert, onCollapse, onOpenNote, notesRevision }: Props) {
   const [tab, setTab] = useState<Tab>("reader");
   const { initialRef, onPositionChange } = useBiblePosition();
 
@@ -44,6 +46,8 @@ export function BiblePanel({ citedRefs, onInsert, onCollapse }: Props) {
       {tab === "reader" ? (
         <BibleReader
           onInsertVerse={onInsert}
+          onOpenNote={onOpenNote}
+          notesRevision={notesRevision}
           insertMode="currentNote"
           initialRef={initialRef}
           onPositionChange={onPositionChange}
