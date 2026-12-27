@@ -105,7 +105,6 @@ export function TabletWorkspace({ onCompact }: { onCompact?: () => void }) {
     preacher,
     location,
     scripture,
-    notebook,
     tags,
     saveErr,
     setSaveErr,
@@ -405,11 +404,8 @@ export function TabletWorkspace({ onCompact }: { onCompact?: () => void }) {
                 />
                 <NoteLabels
                   key={`labels-${selectedId}`}
-                  notebook={notebook}
                   tags={tags}
-                  listNotebooks={repo.listNotebooks}
                   listTags={repo.listTags}
-                  onChangeNotebook={draft.setNotebook}
                   onChangeTags={draft.setTags}
                 />
               </>

@@ -5,19 +5,15 @@ import { NoteLabels } from "../NoteLabels";
 
 jest.mock("uniwind", () => ({ Uniwind: { setTheme: jest.fn(), updateCSSVariables: jest.fn() } }));
 
-const changes = { notebook: null as string | null, tags: [] as string[] };
+const changes = { tags: [] as string[] };
 
 function Harness() {
-  const [notebook, setNotebook] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
-  Object.assign(changes, { notebook, tags });
+  Object.assign(changes, { tags });
   return (
     <NoteLabels
-      notebook={notebook}
       tags={tags}
-      listNotebooks={async () => [{ name: "주일", count: 1 }]}
       listTags={async () => [{ name: "감사", count: 2 }]}
-      onChangeNotebook={setNotebook}
       onChangeTags={setTags}
     />
   );
@@ -33,12 +29,7 @@ test("있는 이름을 고르거나 새로 적고, 추가를 안 눌러도 완�
     tree.root.findByType(TextInput).props.onChangeText(text);
   });
 
-  await press("노트북 고르기");
-  await press("주일");
-  expect(changes.notebook).toBe("주일");
-  await press("노트북 고르기");
-  await press("노트북 없음");
-  expect(changes.notebook).toBeNull();
+  expect(tree.root.findAllByProps({ accessibilityLabel: "노트북 고르기" })).toHaveLength(0);
 
   await press("태그 고르기");
   await press("감사");

@@ -44,9 +44,13 @@ export function NoteAudioPanel({
 }) {
   const recording = useRecorderStore((s) => s.session !== null);
   const [open, setOpen] = useState<SeekRequest | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
-    if (seek) setOpen({ ...seek, ms: Math.max(0, seek.ms - LEAD_IN_MS) });
+    if (seek) {
+      setExpanded(true);
+      setOpen({ ...seek, ms: Math.max(0, seek.ms - LEAD_IN_MS) });
+    }
   }, [seek]);
 
   // 녹음이 끝난 뒤 앞서 듣던 것이 저절로 다시 나오지 않게 닫는다.
@@ -58,7 +62,11 @@ export function NoteAudioPanel({
   if (recording) return null;
   const current = recordings.find((r) => r.id === open?.rec);
   return (
-    <View className="bg-bg px-4 py-2 gap-2 border-b-hairline border-rule">
+    <View className="bg-bg px-4 py-1 gap-2 border-b-hairline border-rule">
+      <Pressable accessibilityRole="button" accessibilityLabel="녹음 조작" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} className="min-h-touch justify-center self-start">
+        <Text className="text-label text-ink-2">{expanded ? "녹음 접기" : "● 녹음"}</Text>
+      </Pressable>
+      {expanded && <>
       <View className="flex-row flex-wrap gap-2">
         <Button label="● 설교 녹음" onPress={() => void record(noteId)} />
         {recordings.map((r, i) => (
@@ -79,6 +87,7 @@ export function NoteAudioPanel({
           onDeleted={() => setOpen(null)}
         />
       )}
+      </>}
     </View>
   );
 }

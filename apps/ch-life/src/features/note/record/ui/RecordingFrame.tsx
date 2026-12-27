@@ -1,48 +1,69 @@
-import React, { useMemo } from "react";
-import { Text, View } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { AccessibilityInfo, Animated, Modal, Pressable, Text, View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/shared/ui";
 import { formatClock, spokenClock } from "../model/clock";
-import {
-  pauseRecording,
-  resumeRecording,
-  stopRecording,
-  useRecorderStore,
-} from "../model/recorder";
+import { pauseRecording, resumeRecording, stopRecording, useRecorderStore } from "../model/recorder";
 
-/**
- * 녹음 중에는 어느 화면에서든 위에 표시와 조작 버튼이 남는다.
- * 막대가 상단 안전 영역을 차지하므로 아래 화면의 top inset은 0으로 넘긴다.
- */
 export function RecordingFrame({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const session = useRecorderStore((s) => s.session);
-  const recording = session !== null;
-  // 경과 시간이 바뀔 때마다 화면 전체가 다시 그려지지 않게 값을 고정한다.
-  const childInsets = useMemo(() => (recording ? { ...insets, top: 0 } : insets), [recording, insets]);
+  const active = session !== null;
+  const paused = session?.paused ?? false;
+  const [open, setOpen] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(true);
+  const opacity = useRef(new Animated.Value(1)).current;
+  const childInsets = useMemo(() => active ? { ...insets, top: 0 } : insets, [active, insets]);
+
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(setReducedMotion).catch(() => {});
+    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReducedMotion);
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!active || paused || reducedMotion) {
+      opacity.setValue(1);
+      return;
+    }
+    const animation = Animated.loop(Animated.sequence([
+      Animated.timing(opacity, { toValue: 0.35, duration: 800, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration: 800, useNativeDriver: true }),
+    ]));
+    animation.start();
+    return () => animation.stop();
+  }, [active, paused, reducedMotion, opacity]);
+
+  useEffect(() => { if (!session) setOpen(false); }, [session]);
+
   return (
     <View className="flex-1">
       {session && (
-        <View className="bg-err-bg px-4 pb-2" style={{ paddingTop: insets.top + 8 }}>
-          <View className="flex-row flex-wrap items-center gap-2">
-            <Text
-              className="flex-1 text-body-large font-bold text-err-text"
-              accessibilityLiveRegion="polite"
-              accessibilityLabel={`${session.paused ? "녹음 일시정지" : "녹음 중"} ${spokenClock(session.elapsedMs)}`}
-            >
-              {session.paused ? "❚❚ 녹음 일시정지" : "● 녹음 중"} {formatClock(session.elapsedMs)}
-            </Text>
-            <Button
-              label={session.paused ? "계속 녹음" : "일시정지"}
-              onPress={session.paused ? resumeRecording : pauseRecording}
-            />
-            <Button label="녹음 종료" selected onPress={() => void stopRecording()} />
-          </View>
+        <View className="items-end" style={{ paddingTop: insets.top }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${session.paused ? "녹음 일시정지" : "녹음 중"}, ${spokenClock(session.elapsedMs)}, 녹음 조작 열기`}
+          onPress={() => setOpen(true)}
+          className="mr-2 bg-err-bg rounded-full px-3 min-h-touch flex-row items-center gap-2"
+        >
+          <Animated.Text style={{ opacity }} className="text-err-text">●</Animated.Text>
+          <Text className="text-err-text text-label">{formatClock(session.elapsedMs)}</Text>
+        </Pressable>
         </View>
       )}
-      <SafeAreaInsetsContext.Provider value={childInsets}>
-        {children}
-      </SafeAreaInsetsContext.Provider>
+      <SafeAreaInsetsContext.Provider value={childInsets}>{children}</SafeAreaInsetsContext.Provider>
+      <Modal visible={open && !!session} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View className="flex-1 bg-black/35 items-center justify-center p-6" accessibilityViewIsModal>
+          {session && <View className="w-full max-w-[420px] rounded-16 p-4 gap-3 bg-paper">
+            <Text accessibilityRole="header" className="text-title font-bold text-ink">
+              {session.paused ? "녹음 일시정지" : "녹음 중"} {formatClock(session.elapsedMs)}
+            </Text>
+            <Button label={session.paused ? "계속 녹음" : "일시정지"} onPress={session.paused ? resumeRecording : pauseRecording} />
+            <Button label="녹음 종료" selected onPress={() => void stopRecording()} />
+            <Button label="닫기" onPress={() => setOpen(false)} />
+          </View>}
+        </View>
+      </Modal>
     </View>
   );
 }

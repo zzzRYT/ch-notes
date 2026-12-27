@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useRouter, useFocusEffect, useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BookOpen, Download, Search, Settings } from "lucide-react-native";
+import { BookOpen, Download, Settings } from "lucide-react-native";
 import { useNoteRepo, type Note } from "@/entities/note";
 import { createBlankNote } from "@/features/note/create";
 import { deleteNoteWithUndo, useNoteDeleteStore } from "@/features/note/delete";
@@ -115,11 +115,6 @@ function PhoneNotesList() {
               icon={BookOpen}
               label="성경 읽기"
               onPress={() => router.push("/bible")}
-            />
-            <HeaderIconButton
-              icon={Search}
-              label="노트 검색"
-              onPress={() => searchRef.current?.focus()}
             />
             <HeaderIconButton
               icon={Download}
