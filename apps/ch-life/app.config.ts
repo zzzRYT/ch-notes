@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { ExpoConfig } from "expo/config";
 import {
+  AndroidConfig,
   ConfigPlugin,
   withAndroidManifest,
   withDangerousMod,
@@ -39,10 +40,18 @@ const withoutAutoScreenReporting: ConfigPlugin = (c) =>
   withAndroidManifest(c, (m) => {
     const app = m.modResults.manifest.application?.[0];
     if (!app) throw new Error("AndroidManifest has no <application>.");
-    const meta = (app["meta-data"] ??= []);
-    if (!meta.some((e) => e.$["android:name"] === AUTO_SCREEN_KEY)) {
-      meta.push({ $: { "android:name": AUTO_SCREEN_KEY, "android:value": "false" } });
-    }
+    // RNFB analytics 매니페스트가 같은 키를 true로 선언한다 — tools:replace 없이는 병합이 실패한다.
+    AndroidConfig.Manifest.ensureToolsAvailable(m.modResults);
+    app["meta-data"] = [
+      ...(app["meta-data"] ?? []).filter((e) => e.$["android:name"] !== AUTO_SCREEN_KEY),
+      {
+        $: {
+          "android:name": AUTO_SCREEN_KEY,
+          "android:value": "false",
+          "tools:replace": "android:value",
+        } as { "android:name": string; "android:value": string },
+      },
+    ];
     return m;
   });
 
