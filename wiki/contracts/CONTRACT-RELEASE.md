@@ -40,6 +40,10 @@ source:
 | iOS 스토어 제출 | EAS Submit — ASC App ID `6772700147`, Apple Team `43ZASDF2J7`, API 키 `credentials/AuthKey_58F737893F.p8` |
 | Android 스토어 제출 | EAS Submit — Play `production` 트랙(공개 출시), `releaseStatus: completed`, 서비스 계정 키 `credentials/play-service-account.json` |
 
+## 내부 테스트 빌드
+
+`preview`는 iOS 시뮬레이터용이고 `preview-device`는 실기기용 internal distribution이다. 두 프로필 모두 Hot Updater `preview` 채널을 쓴다. iOS 실기기 설치에는 개인 Apple Developer 팀의 배포 서명과 해당 기기를 포함한 유효한 ad hoc 프로비저닝 프로필이 필요하다. GitHub Actions의 비대화형 빌드는 기존 프로필을 재사용하므로 기기 등록 후 프로필에 포함됐는지 확인해야 한다.
+
 ## 두 경로
 
 ```text
