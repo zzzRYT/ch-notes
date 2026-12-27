@@ -10,7 +10,7 @@ on:
         description: "EAS build profile"
         type: choice
         default: preview
-        options: [preview, production, development]
+        options: [preview, preview-device, production, development]
       platform:
         description: "Target platform"
         type: choice
