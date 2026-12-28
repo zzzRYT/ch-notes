@@ -26,11 +26,12 @@ confidence: 코드추론
 id: RULE-AUDIO-002
 policy: POL-NOTE-001
 requirement: MUST
-statement: 녹음 중에는 어느 화면에서든 작은 상태·경과 시간 표시가 보이고, 표시를 눌러 일시정지·종료를 조작한다. 녹음 중 표시는 움직임 줄이기 설정을 존중한다. 화면 이동과 화면 잠금에도 녹음이 이어지고, 녹음 중에는 재생을 할 수 없다. 사용자가 일시정지한 녹음은 전화가 끝나도 스스로 재개하지 않는다.
+statement: 녹음 중에는 폰과 태블릿의 헤더에 작은 상태 표시(녹음 중은 점, 일시정지는 일시정지 기호)가 보이고, 표시를 눌러 경과 시간·일시정지·종료를 조작한다. 화면 낭독기는 표시에서 경과 시간을 읽는다. 녹음 중 표시는 움직임 줄이기 설정을 존중한다. 화면 이동과 화면 잠금에도 녹음이 이어지고, 녹음 중에는 재생을 할 수 없다. 사용자가 일시정지한 녹음은 전화가 끝나도 스스로 재개하지 않는다.
 implemented_by:
   - apps/ch-life/src/features/note/record/model/recorder.ts
   - apps/ch-life/src/features/note/record/ui/NoteAudioPanel.tsx
   - apps/ch-life/src/features/note/record/ui/RecordingFrame.tsx
+  - apps/ch-life/src/shared/ui/HeaderStatus.tsx
   - apps/ch-life/app.config.ts
 verified_by:
   - test: apps/ch-life/src/features/note/record/ui/__tests__/RecordingFrame.test.tsx

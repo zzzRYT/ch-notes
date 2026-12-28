@@ -1,19 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Modal, Pressable, Text, View } from "react-native";
-import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button } from "@/shared/ui";
+import { Button, HeaderStatusContext } from "@/shared/ui";
 import { formatClock, spokenClock } from "../model/clock";
 import { pauseRecording, resumeRecording, stopRecording, useRecorderStore } from "../model/recorder";
 
 export function RecordingFrame({ children }: { children: React.ReactNode }) {
-  const insets = useSafeAreaInsets();
   const session = useRecorderStore((s) => s.session);
   const active = session !== null;
   const paused = session?.paused ?? false;
   const [open, setOpen] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(true);
   const opacity = useRef(new Animated.Value(1)).current;
-  const childInsets = useMemo(() => active ? { ...insets, top: 0 } : insets, [active, insets]);
 
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReducedMotion).catch(() => {});
@@ -38,21 +35,17 @@ export function RecordingFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <View className="flex-1">
-      {session && (
-        <View className="items-end" style={{ paddingTop: insets.top }}>
+      <HeaderStatusContext.Provider value={session && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${session.paused ? "녹음 일시정지" : "녹음 중"}, ${spokenClock(session.elapsedMs)}, 녹음 조작 열기`}
           onPress={() => setOpen(true)}
-          className="mr-2 bg-err-bg rounded-full px-3 min-h-touch flex-row items-center gap-2"
+          className="size-11 items-center justify-center"
         >
-          <Animated.Text style={{ opacity }} className="text-err-text">●</Animated.Text>
-          <Text className="text-err-text text-label">{formatClock(session.elapsedMs)}</Text>
+          <Animated.Text style={{ opacity }} className="text-err-text text-body-large">{session.paused ? "❚❚" : "●"}</Animated.Text>
         </Pressable>
-        </View>
-      )}
-      <SafeAreaInsetsContext.Provider value={childInsets}>{children}</SafeAreaInsetsContext.Provider>
-      <Modal visible={open && !!session} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      )}>{children}</HeaderStatusContext.Provider>
+      <Modal visible={open && !!session} transparent animationType={reducedMotion ? "none" : "fade"} onRequestClose={() => setOpen(false)}>
         <View className="flex-1 bg-black/35 items-center justify-center p-6" accessibilityViewIsModal>
           {session && <View className="w-full max-w-[420px] rounded-16 p-4 gap-3 bg-paper">
             <Text accessibilityRole="header" className="text-title font-bold text-ink">

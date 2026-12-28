@@ -25,7 +25,7 @@ import { exportNote } from "@/features/note/export";
 import { useNoteImport } from "@/features/note/import";
 import { useNoteSearch } from "@/features/note/search";
 import { showFeedback } from "@/shared/lib";
-import { useTheme } from "@/shared/ui";
+import { HeaderStatus, useTheme } from "@/shared/ui";
 import {
   EditorSkeleton,
   NoteEditor,
@@ -334,6 +334,7 @@ export function TabletWorkspace({ onCompact }: { onCompact?: () => void }) {
               {breadcrumbTitle}
             </Text>
           </View>
+          <HeaderStatus />
           <View className="flex-row gap-1">
             {selectedId && (
               <Pressable

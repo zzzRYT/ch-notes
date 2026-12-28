@@ -29,7 +29,7 @@ jest.mock("@/pages/notes/ui/NoteListSidebar", () => ({ NoteListSidebar: () => nu
 jest.mock("@/features/note/import", () => ({
   useNoteImport: () => ({ runImport: mockRunImport }),
 }));
-jest.mock("@/shared/ui", () => ({ useTheme: () => ({ colors: {} }), AppHeader: () => null, HeaderBack: () => null, HeaderIconButton: () => null }));
+jest.mock("@/shared/ui", () => ({ useTheme: () => ({ colors: {} }), AppHeader: () => null, HeaderStatus: () => null, HeaderBack: () => null, HeaderIconButton: () => null }));
 jest.mock("@/widgets/scripture-browser", () => ({ BibleBrowser: () => null }));
 jest.mock("@/widgets/note-editor", () => ({
   ...jest.requireActual("@/widgets/note-editor/model/useNoteDraft"),

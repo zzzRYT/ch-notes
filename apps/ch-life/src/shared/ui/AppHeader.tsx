@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { HeaderStatus } from "./HeaderStatus";
 
 type Props = {
   /** Leading slot — brand eyebrow, back button, etc. */
@@ -39,6 +40,7 @@ export function AppHeader({ left, right, title, showRule = false }: Props) {
           </Text>
         ) : null}
         <View className="flex-1" />
+        <HeaderStatus />
         <View className="flex-row items-center gap-0.5">{right}</View>
       </View>
     </View>
