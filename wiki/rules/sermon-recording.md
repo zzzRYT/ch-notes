@@ -29,16 +29,20 @@ requirement: MUST
 statement: 녹음 중에는 어느 화면에서든 작은 상태·경과 시간 표시가 보이고, 표시를 눌러 일시정지·종료를 조작한다. 녹음 중 표시는 움직임 줄이기 설정을 존중한다. 화면 이동과 화면 잠금에도 녹음이 이어지고, 녹음 중에는 재생을 할 수 없다. 사용자가 일시정지한 녹음은 전화가 끝나도 스스로 재개하지 않는다.
 implemented_by:
   - apps/ch-life/src/features/note/record/model/recorder.ts
+  - apps/ch-life/src/features/note/record/ui/NoteAudioPanel.tsx
   - apps/ch-life/src/features/note/record/ui/RecordingFrame.tsx
   - apps/ch-life/app.config.ts
 verified_by:
   - test: apps/ch-life/src/features/note/record/ui/__tests__/RecordingFrame.test.tsx
+  - test: apps/ch-life/src/features/note/record/ui/__tests__/NoteAudioPanel.test.tsx
   - test: apps/ch-life/src/features/note/record/model/__tests__/recorder.test.ts#시스템이 멈춘 녹음은 일시정지로 보이고 이어서 녹음할 수 있다
   - test: apps/ch-life/src/features/note/record/model/__tests__/recorder.test.ts#사용자가 일시정지한 녹음은 시스템이 다시 돌려도 멈춘다
   - manual: 실기기에서 녹음 중 화면 잠금·다른 화면 이동·전화 수신 뒤 파일 확인
 waiver: 화면 잠금과 전화 인터럽션 자체는 실기기에서만 재현된다. 테스트는 모듈의 동작을 흉내 낸다.
 confidence: 코드추론
 ```
+
+녹음 재생 패널을 접으면 현재 재생 요청을 닫는다. 다시 펼칠 때 이전 요청이 자동 재생되지 않으며, 재생 준비 중 접어도 재생을 시작하지 않는다. 녹음 중에 들어온 재생 요청은 버린다.
 
 ## RULE-AUDIO-003 · 녹음 중 새로 쓴 문단에만 시점을 남긴다
 

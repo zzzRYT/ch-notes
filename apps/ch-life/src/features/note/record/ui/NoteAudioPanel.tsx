@@ -53,17 +53,17 @@ export function NoteAudioPanel({
     }
   }, [seek]);
 
-  // 녹음이 끝난 뒤 앞서 듣던 것이 저절로 다시 나오지 않게 닫는다.
+  // 녹음 전·중의 재생 요청이 녹음이 끝난 뒤 저절로 나오지 않게 닫는다. 위의 seek 효과보다 뒤여야 한다.
   useEffect(() => {
     if (recording) setOpen(null);
-  }, [recording]);
+  }, [recording, seek]);
 
   // 녹음 중에는 위의 막대(RecordingFrame)만 조작한다. 재생하면 녹음이 끊긴다.
   if (recording) return null;
   const current = recordings.find((r) => r.id === open?.rec);
   return (
     <View className="bg-bg px-4 py-1 gap-2 border-b-hairline border-rule">
-      <Pressable accessibilityRole="button" accessibilityLabel="녹음 조작" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} className="min-h-touch justify-center self-start">
+      <Pressable accessibilityRole="button" accessibilityLabel="녹음 조작" accessibilityState={{ expanded }} onPress={() => { if (expanded) setOpen(null); setExpanded(!expanded); }} className="min-h-touch justify-center self-start">
         <Text className="text-label text-ink-2">{expanded ? "녹음 접기" : "● 녹음"}</Text>
       </Pressable>
       {expanded && <>
@@ -114,15 +114,18 @@ function Player({
   useEffect(() => {
     if (!status.isLoaded || handled.current === request) return;
     handled.current = request;
+    let cancelled = false;
     void (async () => {
       try {
         await setAudioModeAsync(PLAYBACK_MODE);
+        if (cancelled) return;
         await player.seekTo(request.ms / 1000);
-        player.play();
+        if (!cancelled) player.play();
       } catch (e) {
         console.warn("playback failed", e);
       }
     })();
+    return () => { cancelled = true; };
   }, [status.isLoaded, request, player, setAudioModeAsync]);
 
   const duration = status.duration || 0;
