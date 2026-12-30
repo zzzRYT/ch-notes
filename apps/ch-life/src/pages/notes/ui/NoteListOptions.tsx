@@ -22,9 +22,9 @@ export function NoteListOptions({ options, onChange, revision }: Props) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [counts, setCounts] = useState<PreacherCount[] | null>();
-  const [labels, setLabels] = useState<Record<"notebook" | "tag", LabelCount[]>>({ notebook: [], tag: [] });
-  const { sortBy = "createdAt", preacher, notebook, tag } = options;
-  const summary = [preacher, notebook, tag && `#${tag}`].filter(Boolean).join(" · ") || "전체 노트";
+  const [labels, setLabels] = useState<LabelCount[]>([]);
+  const { sortBy = "createdAt", preacher, tag } = options;
+  const summary = [preacher, tag && `#${tag}`].filter(Boolean).join(" · ") || "전체 노트";
   const close = () => {
     setOpen(false);
     setCounts(undefined);
@@ -41,8 +41,8 @@ export function NoteListOptions({ options, onChange, revision }: Props) {
         if (!cancelled) setCounts(null);
       },
     );
-    Promise.all([repo.listNotebooks(), repo.listTags()]).then(
-      ([notebooks, tags]) => { if (!cancelled) setLabels({ notebook: notebooks, tag: tags }); },
+    repo.listTags().then(
+      (tags) => { if (!cancelled) setLabels(tags); },
       (error) => console.warn("label counts failed", error),
     );
     return () => { cancelled = true; };
@@ -98,9 +98,9 @@ export function NoteListOptions({ options, onChange, revision }: Props) {
                   onPress={() => onChange({ ...options, preacher: name })}
                 />
               ))}
-              {(["notebook", "tag"] as const).map((key) => {
-                const title = key === "notebook" ? "노트북" : "태그";
-                if (!labels[key].length && !options[key]) return null;
+              {(["tag"] as const).map((key) => {
+                const title = "태그";
+                if (!labels.length && !options[key]) return null;
                 return (
                   <View key={key} className="gap-2">
                     <Text accessibilityRole="header" className="mt-3 text-body font-semibold text-ink">
@@ -111,7 +111,7 @@ export function NoteListOptions({ options, onChange, revision }: Props) {
                       selected={!options[key]}
                       onPress={() => onChange({ ...options, [key]: undefined })}
                     />
-                    {labels[key].map(({ name, count }) => (
+                    {labels.map(({ name, count }) => (
                       <SettingRow
                         key={name}
                         label={`${name} · ${count}편`}

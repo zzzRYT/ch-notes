@@ -70,7 +70,6 @@ function EditorContent({ initialVerse, onVisit }: {
     preacher,
     location,
     scripture,
-    notebook,
     tags,
     saveErr,
     setSaveErr,
@@ -194,11 +193,8 @@ function EditorContent({ initialVerse, onVisit }: {
                 onSubmitLast={() => editorRef.current?.focusFirstParagraph()}
               />
               <NoteLabels
-                notebook={notebook}
                 tags={tags}
-                listNotebooks={repo.listNotebooks}
                 listTags={repo.listTags}
-                onChangeNotebook={draft.setNotebook}
                 onChangeTags={draft.setTags}
               />
             </>

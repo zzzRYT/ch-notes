@@ -19,3 +19,5 @@ export {
 } from "./HeaderControls";
 export { SwipeToDelete } from "./SwipeToDelete";
 export { ActionBannerHost } from "./ActionBannerHost";
+
+export { HeaderStatus, HeaderStatusContext } from "./HeaderStatus";
