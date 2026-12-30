@@ -11,6 +11,10 @@
       "ios": { "simulator": true },
       "env": { "HOT_UPDATER_CHANNEL": "preview" }
     },
+    "preview-device": {
+      "distribution": "internal",
+      "env": { "HOT_UPDATER_CHANNEL": "preview" }
+    },
     "production": {
       "autoIncrement": true,
       "env": { "HOT_UPDATER_CHANNEL": "production" }

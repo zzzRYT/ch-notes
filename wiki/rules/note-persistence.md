@@ -202,11 +202,13 @@ implemented_by:
 verified_by:
   - test: apps/ch-life/src/entities/note/api/__tests__/labels.test.ts
   - test: apps/ch-life/src/widgets/note-editor/ui/__tests__/NoteLabels.test.tsx
-  - manual: 폰·태블릿에서 노트 상단의 노트북·태그를 고르고 목록 옵션에서 걸러 본다
+  - manual: 폰·태블릿에서 태그를 고르고 목록 옵션에서 걸러 본다. 기존 노트북 값이 편집과 내보내기 후 보존되는지 확인한다
 confidence: 기록됨
 source:
   - 2026-12-22 노트 태그·노트북 작업 지시
 ```
+
+노트북은 기존 데이터와 마크다운 호환을 위해 보존하지만 입력·목록·필터에는 표시하지 않는다. 태그는 계속 편집하고 필터링한다.
 
 별도 테이블 대신 컬럼을 고른 이유는 두 가지다. 이름을 관리하는 화면이 없어 이름 자체가 식별자면 충분하고, 컬럼 추가는 이전 JS 번들로 되돌려도 안전하다 — 이전 번들의 `UPDATE`는 모르는 컬럼을 건드리지 않고 `INSERT`는 기본값을 받는다.
 
